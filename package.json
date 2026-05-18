@@ -1,0 +1,102 @@
+{
+  "name": "nexapay",
+  "version": "0.1.0",
+  "description": "Distributed fintech payment gateway and merchant developer platform (sandbox reference implementation)",
+  "author": "",
+  "private": true,
+  "license": "UNLICENSED",
+  "scripts": {
+    "build": "bun run clean && bun run build:gateway && bun run build:ledger && bun run build:worker && bun run build:soap",
+    "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\"",
+    "build:gateway": "nest build api-gateway",
+    "build:ledger": "nest build ledger-service",
+    "build:worker": "nest build bank-worker",
+    "build:soap": "nest build mock-bank-soap",
+    "start:gateway": "nest start api-gateway",
+    "start:ledger": "nest start ledger-service",
+    "start:worker": "nest start bank-worker",
+    "start:soap": "nest start mock-bank-soap",
+    "start:dev:gateway": "nest start api-gateway --watch",
+    "start:dev:ledger": "nest start ledger-service --watch",
+    "start:dev:worker": "nest start bank-worker --watch",
+    "start:dev:soap": "nest start mock-bank-soap --watch",
+    "start:prod:gateway": "node dist/apps/api-gateway/src/main",
+    "start:prod:ledger": "node dist/apps/ledger-service/src/main",
+    "start:prod:worker": "node dist/apps/bank-worker/src/main",
+    "start:prod:soap": "node dist/apps/mock-bank-soap/src/main",
+    "lint": "eslint \"{apps,libs,scripts}/**/*.ts\"",
+    "lint:fix": "eslint \"{apps,libs,scripts}/**/*.ts\" --fix",
+    "format": "prettier --write \"{apps,libs,scripts}/**/*.ts\"",
+    "format:check": "prettier --check \"{apps,libs,scripts}/**/*.ts\"",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "jest",
+    "test:watch": "jest --watch",
+    "test:cov": "jest --coverage",
+    "test:e2e": "bun run test:e2e:gateway && bun run test:e2e:ledger && bun run test:e2e:worker && bun run test:e2e:soap",
+    "test:e2e:gateway": "jest --config apps/api-gateway/test/jest-e2e.json --runInBand",
+    "test:e2e:ledger": "jest --config apps/ledger-service/test/jest-e2e.json --runInBand",
+    "test:e2e:worker": "jest --config apps/bank-worker/test/jest-e2e.json --runInBand",
+    "test:e2e:soap": "jest --config apps/mock-bank-soap/test/jest-e2e.json --runInBand",
+    "generate:lib": "bun scripts/generate-lib.ts"
+  },
+  "dependencies": {
+    "@nestjs/common": "^10.4.22",
+    "@nestjs/config": "^3.3.0",
+    "@nestjs/core": "^10.4.22",
+    "@nestjs/platform-express": "^10.4.22",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@nestjs/cli": "10.4.9",
+    "@nestjs/schematics": "^10.2.3",
+    "@nestjs/testing": "^10.4.22",
+    "@types/express": "^5.0.0",
+    "@types/jest": "^29.5.14",
+    "@types/node": "^20.19.0",
+    "@types/supertest": "^6.0.2",
+    "@typescript-eslint/eslint-plugin": "^8.0.0",
+    "@typescript-eslint/parser": "^8.0.0",
+    "eslint": "^8.57.0",
+    "eslint-config-prettier": "^9.1.0",
+    "eslint-plugin-prettier": "^5.2.1",
+    "jest": "^29.7.0",
+    "prettier": "^3.3.3",
+    "source-map-support": "^0.5.21",
+    "supertest": "^7.1.1",
+    "ts-jest": "^29.2.5",
+    "ts-loader": "^9.5.1",
+    "ts-node": "^10.9.2",
+    "tsconfig-paths": "^4.2.0",
+    "typescript": "^5.9.3"
+  },
+  "jest": {
+    "moduleFileExtensions": ["js", "json", "ts"],
+    "rootDir": ".",
+    "roots": ["<rootDir>/apps", "<rootDir>/libs"],
+    "testRegex": ".*\\.spec\\.ts$",
+    "transform": {
+      "^.+\\.(t|j)s$": ["ts-jest", {
+        "tsconfig": "tsconfig.json"
+      }]
+    },
+    "collectCoverageFrom": [
+      "apps/**/*.ts",
+      "libs/**/*.ts",
+      "!**/*.module.ts",
+      "!**/main.ts",
+      "!**/*.dto.ts",
+      "!**/*.interface.ts"
+    ],
+    "coverageDirectory": "./coverage",
+    "testEnvironment": "node",
+    "clearMocks": true,
+    "moduleNameMapper": {
+      "^@nexapay/common$": "<rootDir>/libs/common/src",
+      "^@nexapay/common/(.*)$": "<rootDir>/libs/common/src/$1",
+      "^@nexapay/contracts$": "<rootDir>/libs/contracts/src",
+      "^@nexapay/contracts/(.*)$": "<rootDir>/libs/contracts/src/$1"
+    }
+  }
+}
