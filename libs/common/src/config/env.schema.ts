@@ -1,11 +1,12 @@
 import { z } from 'zod';
 
+const DEV_SECRET_PREFIX = 'dev-only-';
+
 /**
  * Canonical environment contract shared by every service.
  *
- * Milestone 1 only needs the values below; later milestones extend this schema
- * (database credentials are already present so local boots stay configuration
- * driven rather than hard-coded).
+ * Secrets carry development defaults so the stack boots with zero setup, but
+ * `NODE_ENV=production` rejects any value that still starts with `dev-only-`.
  */
 export const envSchema = z.object({
   NODE_ENV: z
@@ -30,9 +31,64 @@ export const envSchema = z.object({
   MONGO_URI: z.string().url().default('mongodb://127.0.0.1:27017/nexapay'),
 
   KAFKA_BROKERS: z.string().default('127.0.0.1:9092'),
+
+  // --- Identity / session security -----------------------------------------
+  JWT_ACCESS_SECRET: z
+    .string()
+    .min(32)
+    .default('dev-only-access-secret-please-change-0123456789'),
+  JWT_ACCESS_TTL_SECONDS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .max(86_400)
+    .default(900),
+  JWT_MFA_CHALLENGE_TTL_SECONDS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .max(3_600)
+    .default(300),
+  MFA_STEP_UP_TTL_SECONDS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .max(3_600)
+    .default(300),
+  REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().max(90).default(7),
+  BCRYPT_ROUNDS: z.coerce.number().int().min(8).max(15).default(10),
+
+  JWT_ISSUER: z.string().min(1).default('nexapay'),
+  JWT_AUDIENCE: z.string().min(1).default('nexapay-api'),
+
+  // --- API keys / second factor --------------------------------------------
+  API_KEY_HMAC_SECRET: z
+    .string()
+    .min(32)
+    .default('dev-only-api-key-hmac-secret-please-change-0123456789'),
+  TOTP_ENCRYPTION_KEY: z
+    .string()
+    .length(64)
+    .regex(/^[0-9a-fA-F]{64}$/, 'must be 32 bytes hex encoded')
+    .default(
+      '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
+    ),
+  TOTP_ISSUER: z.string().min(1).default('NexaPay'),
+
+  COOKIE_SECURE: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
+  COOKIE_DOMAIN: z.string().optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;
+
+const PRODUCTION_GUARDED_KEYS = [
+  'JWT_ACCESS_SECRET',
+  'API_KEY_HMAC_SECRET',
+  'TOTP_ENCRYPTION_KEY',
+] as const;
 
 /**
  * Validates raw `process.env` once at bootstrap. Fails fast with a readable
@@ -49,5 +105,19 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     throw new Error(`Invalid environment configuration -> ${details}`);
   }
 
-  return result.data;
+  const env = result.data;
+
+  if (env.NODE_ENV === 'production') {
+    const insecure = PRODUCTION_GUARDED_KEYS.filter((key) =>
+      String(raw[key] ?? '').startsWith(DEV_SECRET_PREFIX),
+    );
+
+    if (insecure.length > 0) {
+      throw new Error(
+        `Invalid environment configuration -> refuse to start in production with development defaults: ${insecure.join(', ')}`,
+      );
+    }
+  }
+
+  return env;
 }
