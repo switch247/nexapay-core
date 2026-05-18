@@ -1,0 +1,53 @@
+# Development dependencies for local verification and integration tests.
+# The full one-command application stack (with all four services and nginx)
+# arrives in the containerization milestone.
+services:
+  mongo:
+    image: mongo:7
+    container_name: nexapay-mongo
+    restart: unless-stopped
+    ports:
+      - '27017:27017'
+    command: ['--wiredTigerCacheSizeGB', '0.25']
+    healthcheck:
+      test: ['CMD', 'mongosh', '--quiet', '--eval', "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    container_name: nexapay-redis
+    restart: unless-stopped
+    ports:
+      - '6379:6379'
+    command: ['redis-server', '--appendonly', 'no', '--maxmemory', '128mb', '--maxmemory-policy', 'allkeys-lru']
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  mysql:
+    image: mysql:8.0
+    container_name: nexapay-mysql
+    restart: unless-stopped
+    ports:
+      - '3306:3306'
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: nexapay_ledger
+      MYSQL_USER: nexapay
+      MYSQL_PASSWORD: nexapay
+    command:
+      [
+        '--character-set-server=utf8mb4',
+        '--collation-server=utf8mb4_0900_ai_ci',
+        '--innodb-flush-log-at-trx-commit=1',
+        '--max-connections=200',
+      ]
+    healthcheck:
+      test: ['CMD', 'mysqladmin', 'ping', '-h', '127.0.0.1', '-unexapay', '-pnexapay']
+      interval: 5s
+      timeout: 5s
+      retries: 30
