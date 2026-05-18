@@ -9,6 +9,7 @@ import {
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
 
+import { CompleteMfaLoginUseCase } from '../../../application/use-cases/auth/complete-mfa-login.use-case';
 import { GetProfileUseCase } from '../../../application/use-cases/auth/get-profile.use-case';
 import { LoginUseCase } from '../../../application/use-cases/auth/login.use-case';
 import { LogoutUseCase } from '../../../application/use-cases/auth/logout.use-case';
@@ -26,13 +27,14 @@ import {
   type ProfileResponse,
   type TwoFactorChallengeResponse,
 } from '../../http/response-mappers';
-import { LoginDto, RegisterDto } from './dto/auth.dto';
+import { LoginDto, MfaVerifyDto, RegisterDto } from './dto/auth.dto';
 
 @Controller('auth')
 export class AuthController {
   constructor(
     private readonly registerMerchant: RegisterMerchantUseCase,
     private readonly login: LoginUseCase,
+    private readonly completeMfaLogin: CompleteMfaLoginUseCase,
     private readonly refreshSession: RefreshSessionUseCase,
     private readonly logout: LogoutUseCase,
     private readonly getProfile: GetProfileUseCase,
@@ -77,9 +79,30 @@ export class AuthController {
   }
 
   /**
-   * Second step of a two-factor login is delivered in the next milestone; the
-   * password step already refuses to issue a session when a factor is enrolled.
+   * Second step of a two-factor login. The short-lived challenge token proves
+   * the password was already verified, so this endpoint needs no password.
    */
+  @Public()
+  @Post('2fa/verify')
+  @HttpCode(200)
+  async verifyTwoFactor(
+    @Body() dto: MfaVerifyDto,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<AuthResponse> {
+    const result = await this.completeMfaLogin.execute({
+      challengeToken: dto.challengeToken,
+      code: dto.code,
+    });
+
+    this.cookies.setRefreshCookie(
+      response,
+      result.session.refreshToken,
+      result.session.refreshTokenExpiresAt,
+    );
+
+    return toAuthResponse(result.session, result.user);
+  }
+
   @Public()
   @Post('refresh')
   @HttpCode(200)
