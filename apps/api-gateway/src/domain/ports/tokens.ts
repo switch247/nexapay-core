@@ -1,0 +1,19 @@
+export const MERCHANT_REPOSITORY = Symbol('MERCHANT_REPOSITORY');
+export const USER_REPOSITORY = Symbol('USER_REPOSITORY');
+export const SESSION_REPOSITORY = Symbol('SESSION_REPOSITORY');
+export const API_KEY_REPOSITORY = Symbol('API_KEY_REPOSITORY');
+
+export const PASSWORD_HASHER = Symbol('PASSWORD_HASHER');
+export const TOKEN_ISSUER = Symbol('TOKEN_ISSUER');
+export const REFRESH_TOKEN_SERVICE = Symbol('REFRESH_TOKEN_SERVICE');
+export const API_KEY_HASHER = Symbol('API_KEY_HASHER');
+export const SECRET_CIPHER = Symbol('SECRET_CIPHER');
+export const TOTP_SERVICE = Symbol('TOTP_SERVICE');
+export const REVOCATION_STORE = Symbol('REVOCATION_STORE');
+export const SINGLE_USE_STORE = Symbol('SINGLE_USE_STORE');
+export const REDIS_CLIENT = Symbol('REDIS_CLIENT');
+export const CLOCK = Symbol('CLOCK');
+
+export interface Clock {
+  now(): Date;
+}
