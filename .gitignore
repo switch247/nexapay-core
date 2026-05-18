@@ -1,0 +1,60 @@
+# --- Dependencies -----------------------------------------------------------
+node_modules/
+.bun/
+bun.lockb
+
+# --- Build output -----------------------------------------------------------
+dist/
+build/
+*.tsbuildinfo
+
+# --- Tests / coverage -------------------------------------------------------
+coverage/
+junit.xml
+*.lcov
+
+# --- Environment & secrets (never commit) -----------------------------------
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+secrets/
+!deploy/helm/**/secrets.example.yaml
+
+# --- Logs & runtime ---------------------------------------------------------
+*.log
+logs/
+*.pid
+*.seed
+tmp/
+.tmp/
+
+# --- Terraform / IaC --------------------------------------------------------
+.terraform/
+*.tfstate
+*.tfstate.*
+crash.log
+*.tfvars
+!*.tfvars.example
+deploy/terraform/**/rendered/
+
+# --- Kubernetes rendered output ---------------------------------------------
+deploy/helm/**/rendered/
+deploy/k8s/*.secret.yaml
+
+# --- Editors / OS -----------------------------------------------------------
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.idea/
+.DS_Store
+Thumbs.db
+*.local
+
+# --- Misc -------------------------------------------------------------------
+*.swp
+.cache/

@@ -1,0 +1,15 @@
+node_modules
+dist
+coverage
+.git
+.github
+.gitlab-ci.yml
+.gitignore
+docs
+deploy
+**/*.spec.ts
+**/*.e2e-spec.ts
+.env
+.env.*
+*.log
+tmp
