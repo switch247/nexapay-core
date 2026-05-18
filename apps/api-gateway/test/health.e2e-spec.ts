@@ -1,26 +1,22 @@
 import type { INestApplication } from '@nestjs/common';
-import { Test } from '@nestjs/testing';
 import request from 'supertest';
 
-import { ApiGatewayModule } from '../src/api-gateway.module';
+import { createGatewayApp } from './support/create-app';
+import { resetTestState } from './support/test-state';
 
-describe('api-gateway (e2e)', () => {
+describe('api-gateway health (e2e)', () => {
   let app: INestApplication;
 
   beforeAll(async () => {
-    const moduleRef = await Test.createTestingModule({
-      imports: [ApiGatewayModule],
-    }).compile();
-
-    app = moduleRef.createNestApplication();
-    await app.init();
+    app = await createGatewayApp();
+    await resetTestState(app);
   });
 
   afterAll(async () => {
     await app.close();
   });
 
-  it('exposes a liveness endpoint', async () => {
+  it('exposes a liveness endpoint without the version prefix', async () => {
     const response = await request(app.getHttpServer())
       .get('/health')
       .expect(200);
@@ -28,7 +24,12 @@ describe('api-gateway (e2e)', () => {
     expect(response.body).toMatchObject({
       status: 'ok',
       service: 'api-gateway',
+      environment: 'test',
     });
     expect(typeof response.body.uptimeSeconds).toBe('number');
+  });
+
+  it('does not expose the health endpoint under the API prefix', async () => {
+    await request(app.getHttpServer()).get('/api/v1/health').expect(404);
   });
 });
