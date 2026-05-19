@@ -1,22 +1,23 @@
-import { Injectable } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
-
-import type { Env } from '@nexapay/common';
-
-import type { SecretCipher } from '../../domain/ports/security';
 
 const VERSION = 'v1';
 const IV_BYTES = 12;
+const KEY_BYTES = 32;
 
-/** AES-256-GCM envelope used for TOTP seeds at rest. */
-@Injectable()
-export class AesGcmSecretCipher implements SecretCipher {
+/**
+ * AES-256-GCM envelope: `v1.<iv>.<tag>.<ciphertext>` (base64url). The random IV
+ * makes ciphertext non-deterministic, so equality lookups require a separate
+ * blind index.
+ */
+export class AesGcmCipher {
   private readonly key: Buffer;
 
-  constructor(config: ConfigService<Env, true>) {
-    const keyHex: string = config.get('TOTP_ENCRYPTION_KEY', { infer: true });
-    this.key = Buffer.from(keyHex, 'hex');
+  constructor(key: Buffer) {
+    if (key.length !== KEY_BYTES) {
+      throw new Error(`AES-256-GCM requires a ${KEY_BYTES}-byte key`);
+    }
+
+    this.key = key;
   }
 
   encrypt(plain: string): string {
@@ -44,7 +45,7 @@ export class AesGcmSecretCipher implements SecretCipher {
       tagPart === undefined ||
       ciphertextPart === undefined
     ) {
-      throw new Error('Malformed encrypted secret');
+      throw new Error('Malformed encrypted payload');
     }
 
     const decipher = createDecipheriv(
@@ -59,4 +60,8 @@ export class AesGcmSecretCipher implements SecretCipher {
       decipher.final(),
     ]).toString('utf8');
   }
+}
+
+export function aesGcmCipherFromHex(hexKey: string): AesGcmCipher {
+  return new AesGcmCipher(Buffer.from(hexKey, 'hex'));
 }

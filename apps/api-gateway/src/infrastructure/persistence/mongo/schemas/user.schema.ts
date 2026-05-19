@@ -24,8 +24,16 @@ export class UserRecord {
   @Prop({ type: String, required: true })
   merchantId!: string;
 
+  /**
+   * Deterministic HMAC-SHA-256 blind index of the normalised email. It backs the
+   * unique constraint and equality lookups; the plaintext is never stored.
+   */
   @Prop({ type: String, required: true })
   email!: string;
+
+  /** AES-256-GCM envelope of the plaintext email (PII at rest). */
+  @Prop({ type: String, required: true })
+  emailEncrypted!: string;
 
   @Prop({ type: String, required: true })
   passwordHash!: string;

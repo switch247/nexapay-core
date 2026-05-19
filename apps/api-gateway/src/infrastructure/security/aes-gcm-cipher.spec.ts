@@ -1,20 +1,13 @@
-import type { ConfigService } from '@nestjs/config';
-import type { Env } from '@nexapay/common';
-
-import { AesGcmSecretCipher } from './aes-gcm-secret-cipher';
+import { aesGcmCipherFromHex, type AesGcmCipher } from './aes-gcm-cipher';
 
 const KEY = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
 
-function createCipher(key = KEY): AesGcmSecretCipher {
-  const config = {
-    get: () => key,
-  } as unknown as ConfigService<Env, true>;
-
-  return new AesGcmSecretCipher(config);
+function createCipher(key = KEY): AesGcmCipher {
+  return aesGcmCipherFromHex(key);
 }
 
-describe('AesGcmSecretCipher', () => {
-  it('round-trips a TOTP secret', () => {
+describe('AesGcmCipher', () => {
+  it('round-trips a payload', () => {
     const cipher = createCipher();
     const secret = 'JBSWY3DPEHPK3PXP';
 
@@ -52,5 +45,9 @@ describe('AesGcmSecretCipher', () => {
     expect(() => createCipher().decrypt('not-an-envelope')).toThrow(
       /Malformed/,
     );
+  });
+
+  it('rejects a key that is not 32 bytes', () => {
+    expect(() => createCipher('aabb')).toThrow(/32-byte/);
   });
 });

@@ -7,6 +7,7 @@ import {
   SESSION_REPOSITORY,
   USER_REPOSITORY,
 } from '../../../domain/ports/tokens';
+import { SecurityModule } from '../../security/security.module';
 import { MongoModule } from './mongo.module';
 import { MongoApiKeyRepository } from './repositories/mongo-api-key.repository';
 import { MongoMerchantRepository } from './repositories/mongo-merchant.repository';
@@ -20,6 +21,7 @@ import { UserRecord, UserSchema } from './schemas/user.schema';
 @Module({
   imports: [
     MongoModule,
+    SecurityModule,
     MongooseModule.forFeature([
       { name: MerchantRecord.name, schema: MerchantSchema },
       { name: UserRecord.name, schema: UserSchema },
