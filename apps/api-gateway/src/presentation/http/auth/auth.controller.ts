@@ -16,7 +16,7 @@ import { LogoutUseCase } from '../../../application/use-cases/auth/logout.use-ca
 import { RefreshSessionUseCase } from '../../../application/use-cases/auth/refresh-session.use-case';
 import { RegisterMerchantUseCase } from '../../../application/use-cases/auth/register-merchant.use-case';
 import { UnauthorizedError } from '../../../domain/errors/domain-error';
-import { Public } from '../../decorators/auth.decorators';
+import { Public, RateLimit } from '../../decorators/auth.decorators';
 import { CurrentUser } from '../../decorators/current-auth.decorator';
 import { AuthCookieService } from '../../http/auth-cookie.service';
 import type { UserPrincipal } from '../../http/principal';
@@ -41,6 +41,7 @@ export class AuthController {
     private readonly cookies: AuthCookieService,
   ) {}
 
+  @RateLimit('auth')
   @Public()
   @Post('register')
   @HttpCode(201)
@@ -52,6 +53,7 @@ export class AuthController {
     return this.registerMerchant.execute(dto);
   }
 
+  @RateLimit('auth')
   @Public()
   @Post('login')
   @HttpCode(200)
@@ -82,6 +84,7 @@ export class AuthController {
    * Second step of a two-factor login. The short-lived challenge token proves
    * the password was already verified, so this endpoint needs no password.
    */
+  @RateLimit('auth')
   @Public()
   @Post('2fa/verify')
   @HttpCode(200)
@@ -103,6 +106,7 @@ export class AuthController {
     return toAuthResponse(result.session, result.user);
   }
 
+  @RateLimit('auth')
   @Public()
   @Post('refresh')
   @HttpCode(200)
@@ -127,6 +131,7 @@ export class AuthController {
     return toAuthResponse(result.session, result.user);
   }
 
+  @RateLimit('auth')
   @Public()
   @Post('logout')
   @HttpCode(204)

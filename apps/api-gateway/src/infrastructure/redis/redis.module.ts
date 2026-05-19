@@ -4,10 +4,12 @@ import type { Env } from '@nexapay/common';
 import Redis from 'ioredis';
 
 import {
-  REVOCATION_STORE,
+  RATE_LIMITER,
   REDIS_CLIENT,
+  REVOCATION_STORE,
   SINGLE_USE_STORE,
 } from '../../domain/ports/tokens';
+import { RedisRateLimiter } from './redis-rate-limiter.adapter';
 import { RedisRevocationStore } from './redis-revocation.store';
 import { RedisSingleUseStore } from './redis-single-use.store';
 
@@ -25,10 +27,12 @@ import { RedisSingleUseStore } from './redis-single-use.store';
     },
     RedisRevocationStore,
     RedisSingleUseStore,
+    RedisRateLimiter,
     { provide: REVOCATION_STORE, useExisting: RedisRevocationStore },
     { provide: SINGLE_USE_STORE, useExisting: RedisSingleUseStore },
+    { provide: RATE_LIMITER, useExisting: RedisRateLimiter },
   ],
-  exports: [REDIS_CLIENT, REVOCATION_STORE, SINGLE_USE_STORE],
+  exports: [REDIS_CLIENT, REVOCATION_STORE, SINGLE_USE_STORE, RATE_LIMITER],
 })
 export class RedisModule implements OnApplicationShutdown {
   constructor(@Inject(REDIS_CLIENT) private readonly client: Redis) {}

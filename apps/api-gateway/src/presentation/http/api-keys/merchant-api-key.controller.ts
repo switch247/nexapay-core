@@ -1,7 +1,11 @@
 import { Controller, Get } from '@nestjs/common';
 
 import { GetMerchantUseCase } from '../../../application/use-cases/merchant/get-merchant.use-case';
-import { ApiKeyAuth, Public } from '../../decorators/auth.decorators';
+import {
+  ApiKeyAuth,
+  Public,
+  RateLimit,
+} from '../../decorators/auth.decorators';
 import { CurrentApiKey } from '../../decorators/current-auth.decorator';
 import type { ApiKeyPrincipal } from '../../http/principal';
 import { toMerchantSummary } from '../../http/response-mappers';
@@ -20,6 +24,7 @@ interface MerchantApiKeyIdentity {
  * same `@ApiKeyAuth()` guard; this route lets a merchant verify a key actually
  * works without creating a charge.
  */
+@RateLimit('machine')
 @Controller('merchant')
 export class MerchantApiKeyController {
   constructor(private readonly getMerchant: GetMerchantUseCase) {}

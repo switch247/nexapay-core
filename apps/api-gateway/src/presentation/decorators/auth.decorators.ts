@@ -2,7 +2,14 @@ import { SetMetadata } from '@nestjs/common';
 
 import type { Role } from '@nexapay/contracts';
 
-export { IS_PUBLIC_KEY, Public } from '@nexapay/common';
+export {
+  IS_PUBLIC_KEY,
+  Public,
+  RATE_LIMIT_KEY,
+  RateLimit,
+  SkipRateLimit,
+  type RateLimitProfile,
+} from '@nexapay/common';
 
 export const ROLES_KEY = 'auth:roles';
 export const Roles = (...roles: Role[]): MethodDecorator & ClassDecorator =>

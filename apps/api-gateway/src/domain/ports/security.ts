@@ -54,6 +54,37 @@ export interface SecretCipher {
   decrypt(payload: string): string;
 }
 
+/**
+ * Encrypts sensitive payloads at rest while keeping equality lookups possible:
+ * the ciphertext is randomised, and a keyed blind index is stored alongside it
+ * for unique constraints and `findByEmail`-style queries.
+ */
+export interface PiiProtector {
+  encrypt(plain: string): string;
+  decrypt(envelope: string): string;
+  /** Deterministic keyed digest of an already-normalised value. */
+  blindIndex(normalised: string): string;
+}
+
+export interface RateLimitDecision {
+  readonly allowed: boolean;
+  readonly limit: number;
+  readonly remaining: number;
+  readonly resetAt: Date;
+  readonly retryAfterSeconds: number;
+}
+
+export interface RateLimitRequest {
+  readonly key: string;
+  readonly points: number;
+  readonly windowSeconds: number;
+}
+
+/** Distributed fixed-window counter shared by every gateway replica. */
+export interface RateLimiter {
+  consume(request: RateLimitRequest): Promise<RateLimitDecision>;
+}
+
 export interface TotpService {
   generateSecret(): string;
   buildOtpAuthUrl(secret: string, accountName: string): string;

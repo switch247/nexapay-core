@@ -8,9 +8,11 @@ export const TOKEN_ISSUER = Symbol('TOKEN_ISSUER');
 export const REFRESH_TOKEN_SERVICE = Symbol('REFRESH_TOKEN_SERVICE');
 export const API_KEY_HASHER = Symbol('API_KEY_HASHER');
 export const SECRET_CIPHER = Symbol('SECRET_CIPHER');
+export const PII_PROTECTOR = Symbol('PII_PROTECTOR');
 export const TOTP_SERVICE = Symbol('TOTP_SERVICE');
 export const REVOCATION_STORE = Symbol('REVOCATION_STORE');
 export const SINGLE_USE_STORE = Symbol('SINGLE_USE_STORE');
+export const RATE_LIMITER = Symbol('RATE_LIMITER');
 export const REDIS_CLIENT = Symbol('REDIS_CLIENT');
 export const CLOCK = Symbol('CLOCK');
 

@@ -9,6 +9,7 @@ import type { Response } from 'express';
 
 import {
   DomainError,
+  RateLimitExceededError,
   type DomainErrorCode,
 } from '../../domain/errors/domain-error';
 
@@ -19,6 +20,7 @@ const STATUS_BY_CODE: Record<DomainErrorCode, number> = {
   FORBIDDEN: 403,
   MFA_REQUIRED: 403,
   MFA_ENROLLMENT_REQUIRED: 403,
+  RATE_LIMITED: 429,
   NOT_FOUND: 404,
   TOKEN_REUSE_DETECTED: 401,
 };
@@ -47,6 +49,11 @@ export class DomainExceptionFilter implements ExceptionFilter {
 
     if (exception instanceof DomainError) {
       const statusCode = STATUS_BY_CODE[exception.code];
+
+      if (exception instanceof RateLimitExceededError) {
+        response.setHeader('Retry-After', String(exception.retryAfterSeconds));
+      }
+
       this.write(response, {
         statusCode,
         code: exception.code,
@@ -69,6 +76,21 @@ export class DomainExceptionFilter implements ExceptionFilter {
         statusCode,
         code: statusCode === 400 ? 'VALIDATION_ERROR' : 'HTTP_ERROR',
         message,
+        timestamp: new Date().toISOString(),
+        path,
+      });
+      return;
+    }
+
+    // Middleware errors (body-parser, CORS) are http-errors instances rather
+    // than Nest HttpExceptions. Preserve their 4xx status instead of masking a
+    // client mistake as a server failure.
+    const middlewareStatus = statusFromError(exception);
+    if (middlewareStatus !== undefined && middlewareStatus < 500) {
+      this.write(response, {
+        statusCode: middlewareStatus,
+        code: CODE_BY_STATUS[middlewareStatus] ?? 'HTTP_ERROR',
+        message: messageForStatus(middlewareStatus, exception),
         timestamp: new Date().toISOString(),
         path,
       });
@@ -111,4 +133,34 @@ function extractHttpMessage(
   }
 
   return fallback;
+}
+
+/** Stable machine codes for middleware-level HTTP failures. */
+const CODE_BY_STATUS: Readonly<Record<number, string>> = {
+  400: 'VALIDATION_ERROR',
+  413: 'PAYLOAD_TOO_LARGE',
+  429: 'RATE_LIMITED',
+};
+
+function statusFromError(exception: unknown): number | undefined {
+  if (typeof exception !== 'object' || exception === null) {
+    return undefined;
+  }
+
+  const candidate = exception as { status?: unknown; statusCode?: unknown };
+  const status = candidate.statusCode ?? candidate.status;
+
+  return typeof status === 'number' && status >= 400 && status <= 599
+    ? status
+    : undefined;
+}
+
+function messageForStatus(status: number, exception: unknown): string {
+  if (status === 413) {
+    return 'Request body is too large';
+  }
+
+  return exception instanceof Error && exception.message.length > 0
+    ? exception.message
+    : 'Request could not be processed';
 }

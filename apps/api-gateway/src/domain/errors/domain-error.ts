@@ -6,6 +6,7 @@ export type DomainErrorCode =
   | 'NOT_FOUND'
   | 'MFA_REQUIRED'
   | 'MFA_ENROLLMENT_REQUIRED'
+  | 'RATE_LIMITED'
   | 'TOKEN_REUSE_DETECTED';
 
 /**
@@ -60,6 +61,15 @@ export class TokenReuseDetectedError extends DomainError {
     super(
       'TOKEN_REUSE_DETECTED',
       'Refresh token reuse detected; all sessions in this family were revoked',
+    );
+  }
+}
+
+export class RateLimitExceededError extends DomainError {
+  constructor(readonly retryAfterSeconds: number) {
+    super(
+      'RATE_LIMITED',
+      'Too many requests; retry after the period indicated by Retry-After',
     );
   }
 }
