@@ -1,0 +1,71 @@
+syntax = "proto3";
+
+package nexapay.ledger.v1;
+
+// Internal ledger contract shared by the gRPC server and the gateway client.
+// Money is always an integer string of minor units.
+service LedgerService {
+  rpc EnsureAccount (EnsureAccountRequest) returns (AccountResponse);
+  rpc PostTransaction (PostTransactionRequest) returns (PostTransactionResponse);
+  rpc GetBalance (GetBalanceRequest) returns (BalanceResponse);
+}
+
+message EnsureAccountRequest {
+  string merchant_id = 1;
+  string account_id = 2;
+  string currency = 3;
+  string type = 4;
+  string name = 5;
+  bool allow_negative = 6;
+}
+
+message AccountResponse {
+  string merchant_id = 1;
+  string account_id = 2;
+  string currency = 3;
+  string type = 4;
+  string name = 5;
+  bool allow_negative = 6;
+  string balance = 7;
+  string created_at = 8;
+  string updated_at = 9;
+}
+
+message LedgerEntryInput {
+  string account_id = 1;
+  string direction = 2;
+  string amount = 3;
+  string currency = 4;
+}
+
+message PostTransactionRequest {
+  string merchant_id = 1;
+  string idempotency_key = 2;
+  string reference = 3;
+  string currency = 4;
+  repeated LedgerEntryInput entries = 5;
+  map<string, string> metadata = 6;
+}
+
+message PostTransactionResponse {
+  string transaction_id = 1;
+  string merchant_id = 2;
+  string idempotency_key = 3;
+  string reference = 4;
+  string currency = 5;
+  string created_at = 6;
+  bool replayed = 7;
+}
+
+message GetBalanceRequest {
+  string merchant_id = 1;
+  string account_id = 2;
+  string currency = 3;
+}
+
+message BalanceResponse {
+  string merchant_id = 1;
+  string account_id = 2;
+  string currency = 3;
+  string balance = 4;
+}
