@@ -14,6 +14,7 @@ export const REVOCATION_STORE = Symbol('REVOCATION_STORE');
 export const SINGLE_USE_STORE = Symbol('SINGLE_USE_STORE');
 export const RATE_LIMITER = Symbol('RATE_LIMITER');
 export const REDIS_CLIENT = Symbol('REDIS_CLIENT');
+export const LEDGER_TRANSPORT = Symbol('LEDGER_TRANSPORT');
 export const CLOCK = Symbol('CLOCK');
 
 export interface Clock {

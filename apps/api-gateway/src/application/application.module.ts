@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 
+import { LedgerClientModule } from '../infrastructure/ledger/ledger-client.module';
 import { PersistenceModule } from '../infrastructure/persistence/mongo/persistence.module';
 import { RedisModule } from '../infrastructure/redis/redis.module';
 import { SecurityModule } from '../infrastructure/security/security.module';
@@ -47,12 +48,13 @@ const USE_CASES = [
  * ports exposed by the domain.
  */
 @Module({
-  imports: [PersistenceModule, RedisModule, SecurityModule],
+  imports: [PersistenceModule, RedisModule, SecurityModule, LedgerClientModule],
   providers: [SessionIssuer, ...USE_CASES],
   exports: [
     PersistenceModule,
     RedisModule,
     SecurityModule,
+    LedgerClientModule,
     SessionIssuer,
     ...USE_CASES,
   ],
