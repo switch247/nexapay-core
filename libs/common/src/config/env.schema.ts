@@ -18,7 +18,19 @@ export const envSchema = z.object({
 
   TRANSPORT_MODE: z.enum(['grpc', 'rest']).default('grpc'),
   LEDGER_GRPC_URL: z.string().default('127.0.0.1:50051'),
+  LEDGER_GRPC_PORT: z.coerce
+    .number()
+    .int()
+    .positive()
+    .max(65_535)
+    .default(50_051),
   LEDGER_HTTP_URL: z.string().url().default('http://127.0.0.1:3001'),
+  LEDGER_TIMEOUT_MS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .max(60_000)
+    .default(5_000),
 
   REDIS_URL: z.string().url().default('redis://127.0.0.1:6379'),
 

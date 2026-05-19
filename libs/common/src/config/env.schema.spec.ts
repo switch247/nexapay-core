@@ -60,6 +60,25 @@ describe('validateEnv', () => {
     expect(env.LEDGER_MAX_ENTRIES_PER_TRANSACTION).toBe(100);
   });
 
+  it('defaults to the gRPC ledger transport with a bounded deadline', () => {
+    const env = validateEnv({});
+
+    expect(env.TRANSPORT_MODE).toBe('grpc');
+    expect(env.LEDGER_GRPC_URL).toBe('127.0.0.1:50051');
+    expect(env.LEDGER_GRPC_PORT).toBe(50_051);
+    expect(env.LEDGER_TIMEOUT_MS).toBe(5_000);
+
+    const override = validateEnv({
+      TRANSPORT_MODE: 'rest',
+      LEDGER_GRPC_PORT: '50052',
+      LEDGER_TIMEOUT_MS: '750',
+    });
+
+    expect(override.TRANSPORT_MODE).toBe('rest');
+    expect(override.LEDGER_GRPC_PORT).toBe(50_052);
+    expect(override.LEDGER_TIMEOUT_MS).toBe(750);
+  });
+
   it('refuses to boot in production with missing or development secrets', () => {
     expect(() => validateEnv({ NODE_ENV: 'production' })).toThrow(
       /development defaults/,
