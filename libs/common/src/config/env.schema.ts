@@ -27,6 +27,22 @@ export const envSchema = z.object({
   MYSQL_USER: z.string().default('nexapay'),
   MYSQL_PASSWORD: z.string().default('nexapay'),
   MYSQL_DATABASE: z.string().default('nexapay_ledger'),
+  /** Test/local convenience: create the database if it does not exist. */
+  MYSQL_AUTO_CREATE_DATABASE: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
+  /** Sandbox schema bootstrap; production would run versioned migrations. */
+  LEDGER_AUTO_MIGRATE: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((value) => value === 'true'),
+  LEDGER_MAX_ENTRIES_PER_TRANSACTION: z.coerce
+    .number()
+    .int()
+    .positive()
+    .max(1_000)
+    .default(100),
 
   MONGO_URI: z.string().url().default('mongodb://127.0.0.1:27017/nexapay'),
 

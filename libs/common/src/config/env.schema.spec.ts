@@ -52,6 +52,14 @@ describe('validateEnv', () => {
     expect(env.RATE_LIMIT_MACHINE_WINDOW_SECONDS).toBe(120);
   });
 
+  it('keeps ledger bootstrap conservative by default', () => {
+    const env = validateEnv({});
+
+    expect(env.MYSQL_AUTO_CREATE_DATABASE).toBe(false);
+    expect(env.LEDGER_AUTO_MIGRATE).toBe(true);
+    expect(env.LEDGER_MAX_ENTRIES_PER_TRANSACTION).toBe(100);
+  });
+
   it('refuses to boot in production with missing or development secrets', () => {
     expect(() => validateEnv({ NODE_ENV: 'production' })).toThrow(
       /development defaults/,
