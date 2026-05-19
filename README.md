@@ -60,7 +60,7 @@ bun run start:dev:gateway     # http://localhost:3000/health
 | M4 | Merchant API keys | ✅ |
 | M5 | Payload encryption, HTTP hardening, rate limits | ✅ |
 | M6 | Ledger core (MySQL double entry) | ✅ |
-| M7 | Switchable gRPC/REST transport | ⏳ |
+| M7 | Switchable gRPC/REST transport | ✅ |
 | M8 | Payments, Kafka producer | ⏳ |
 | M9 | Mock SOAP bank + adapter | ⏳ |
 | M10 | Settlement, webhooks, notifications, DLT | ⏳ |
