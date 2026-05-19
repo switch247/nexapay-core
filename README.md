@@ -59,7 +59,7 @@ bun run start:dev:gateway     # http://localhost:3000/health
 | M3 | TOTP 2FA, authorization hardening | ✅ |
 | M4 | Merchant API keys | ✅ |
 | M5 | Payload encryption, HTTP hardening, rate limits | ✅ |
-| M6 | Ledger core (MySQL double entry) | ⏳ |
+| M6 | Ledger core (MySQL double entry) | ✅ |
 | M7 | Switchable gRPC/REST transport | ⏳ |
 | M8 | Payments, Kafka producer | ⏳ |
 | M9 | Mock SOAP bank + adapter | ⏳ |
