@@ -24,14 +24,32 @@ export enum LedgerErrorCode {
   INVALID_AMOUNT = 'INVALID_AMOUNT',
   INVALID_REQUEST = 'INVALID_REQUEST',
   ACCOUNT_NOT_FOUND = 'ACCOUNT_NOT_FOUND',
+  ACCOUNT_EXISTS = 'ACCOUNT_EXISTS',
+  TRANSACTION_NOT_FOUND = 'TRANSACTION_NOT_FOUND',
   INSUFFICIENT_FUNDS = 'INSUFFICIENT_FUNDS',
   IDEMPOTENCY_CONFLICT = 'IDEMPOTENCY_CONFLICT',
+  UNBALANCED_TRANSACTION = 'UNBALANCED_TRANSACTION',
+  CURRENCY_MISMATCH = 'CURRENCY_MISMATCH',
   LOCK_CONTENTION = 'LOCK_CONTENTION',
   TRANSPORT_TIMEOUT = 'TRANSPORT_TIMEOUT',
   TRANSPORT_UNAVAILABLE = 'TRANSPORT_UNAVAILABLE',
   DEADLINE_EXCEEDED = 'DEADLINE_EXCEEDED',
   INTERNAL = 'INTERNAL',
 }
+
+/**
+ * Standard double-entry account classification. Balances are stored
+ * credit-positive: a credit increases the balance, a debit decreases it.
+ */
+export enum LedgerAccountType {
+  ASSET = 'ASSET',
+  LIABILITY = 'LIABILITY',
+  EQUITY = 'EQUITY',
+  REVENUE = 'REVENUE',
+  EXPENSE = 'EXPENSE',
+}
+
+export type LedgerDirection = 'DEBIT' | 'CREDIT';
 
 const RETRYABLE_CODES: ReadonlySet<LedgerErrorCode> = new Set([
   LedgerErrorCode.LOCK_CONTENTION,
@@ -57,7 +75,7 @@ export class LedgerTransportError extends Error {
 
 export interface LedgerEntryInput {
   readonly accountId: string;
-  readonly direction: 'DEBIT' | 'CREDIT';
+  readonly direction: LedgerDirection;
   readonly amount: MinorUnits;
   readonly currency: string;
 }
@@ -75,8 +93,33 @@ export interface LedgerTransaction {
   readonly transactionId: string;
   readonly merchantId: string;
   readonly idempotencyKey: string;
+  readonly reference: string;
   readonly currency: string;
   readonly createdAt: string;
+  /** True when an identical request replayed an existing transaction. */
+  readonly replayed?: boolean;
+}
+
+export interface CreateLedgerAccountRequest {
+  readonly merchantId: string;
+  readonly accountId: string;
+  readonly currency: string;
+  readonly type: LedgerAccountType;
+  readonly name: string;
+  /** Accounts that may go negative, e.g. a clearing or funding account. */
+  readonly allowNegative?: boolean;
+}
+
+export interface LedgerAccount {
+  readonly merchantId: string;
+  readonly accountId: string;
+  readonly currency: string;
+  readonly type: LedgerAccountType;
+  readonly name: string;
+  readonly allowNegative: boolean;
+  readonly balance: MinorUnits;
+  readonly createdAt: string;
+  readonly updatedAt: string;
 }
 
 /**
@@ -84,6 +127,9 @@ export interface LedgerTransaction {
  * implement it; consumers never depend on a concrete transport (Milestone 7).
  */
 export interface ILedgerTransport {
+  /** Idempotent account provisioning used before the first posting. */
+  ensureAccount(request: CreateLedgerAccountRequest): Promise<LedgerAccount>;
+
   postTransaction(
     request: PostLedgerTransactionRequest,
   ): Promise<LedgerTransaction>;
