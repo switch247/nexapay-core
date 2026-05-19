@@ -26,4 +26,61 @@ describe('validateEnv', () => {
   it('rejects an out-of-range port', () => {
     expect(() => validateEnv({ PORT: '70000' })).toThrow(/PORT/);
   });
+
+  it('parses the CORS allow-list and hardening defaults', () => {
+    const env = validateEnv({
+      CORS_ORIGINS: ' https://a.example , https://b.example , ',
+    });
+
+    expect(env.CORS_ORIGINS).toEqual([
+      'https://a.example',
+      'https://b.example',
+    ]);
+    expect(env.TRUST_PROXY).toBe(false);
+    expect(env.BODY_LIMIT).toBe('128kb');
+    expect(env.RATE_LIMIT_AUTH_POINTS).toBe(15);
+    expect(env.RATE_LIMIT_DEFAULT_WINDOW_SECONDS).toBe(60);
+  });
+
+  it('coerces rate-limit overrides', () => {
+    const env = validateEnv({
+      RATE_LIMIT_AUTH_POINTS: '5',
+      RATE_LIMIT_MACHINE_WINDOW_SECONDS: '120',
+    });
+
+    expect(env.RATE_LIMIT_AUTH_POINTS).toBe(5);
+    expect(env.RATE_LIMIT_MACHINE_WINDOW_SECONDS).toBe(120);
+  });
+
+  it('refuses to boot in production with missing or development secrets', () => {
+    expect(() => validateEnv({ NODE_ENV: 'production' })).toThrow(
+      /development defaults/,
+    );
+  });
+
+  it('rejects a production secret equal to a shipped default', () => {
+    expect(() =>
+      validateEnv({
+        NODE_ENV: 'production',
+        JWT_ACCESS_SECRET: 'a'.repeat(40),
+        API_KEY_HMAC_SECRET: 'b'.repeat(40),
+        PII_ENCRYPTION_KEY: '2'.repeat(64),
+        PII_INDEX_SECRET: 'c'.repeat(40),
+        // TOTP_ENCRYPTION_KEY omitted -> schema default used -> rejected.
+      }),
+    ).toThrow(/TOTP_ENCRYPTION_KEY/);
+  });
+
+  it('accepts explicit production secrets', () => {
+    const env = validateEnv({
+      NODE_ENV: 'production',
+      JWT_ACCESS_SECRET: 'a'.repeat(40),
+      API_KEY_HMAC_SECRET: 'b'.repeat(40),
+      TOTP_ENCRYPTION_KEY: '1'.repeat(64),
+      PII_ENCRYPTION_KEY: '2'.repeat(64),
+      PII_INDEX_SECRET: 'c'.repeat(40),
+    });
+
+    expect(env.NODE_ENV).toBe('production');
+  });
 });

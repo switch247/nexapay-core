@@ -1,18 +1,22 @@
-import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { configureApp } from '@nexapay/common';
 import request from 'supertest';
 
 import { MockBankSoapModule } from '../src/mock-bank-soap.module';
 
 describe('mock-bank-soap (e2e)', () => {
-  let app: INestApplication;
+  let app: NestExpressApplication;
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
       imports: [MockBankSoapModule],
     }).compile();
 
-    app = moduleRef.createNestApplication();
+    app = moduleRef.createNestApplication<NestExpressApplication>({
+      bodyParser: false,
+    });
+    configureApp(app);
     await app.init();
   });
 

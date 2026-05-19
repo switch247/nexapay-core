@@ -80,6 +80,76 @@ export const envSchema = z.object({
     .default('false')
     .transform((value) => value === 'true'),
   COOKIE_DOMAIN: z.string().optional(),
+
+  // --- Payload / PII encryption at rest ------------------------------------
+  /** AES-256-GCM key for sensitive payloads (emails and other PII columns). */
+  PII_ENCRYPTION_KEY: z
+    .string()
+    .length(64)
+    .regex(/^[0-9a-fA-F]{64}$/, 'must be 32 bytes hex encoded')
+    .default(
+      'fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210',
+    ),
+  /** HMAC key for deterministic blind indexes (equality lookups on encrypted data). */
+  PII_INDEX_SECRET: z
+    .string()
+    .min(32)
+    .default('dev-only-pii-index-secret-please-change-0123456789'),
+
+  // --- Edge HTTP hardening -------------------------------------------------
+  /** Comma-separated list of allowed browser origins. Empty disables CORS. */
+  CORS_ORIGINS: z
+    .string()
+    .default('')
+    .transform((value) =>
+      value
+        .split(',')
+        .map((origin) => origin.trim())
+        .filter((origin) => origin.length > 0),
+    ),
+  TRUST_PROXY: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
+  BODY_LIMIT: z.string().min(2).default('128kb'),
+
+  // --- Distributed rate limiting (Redis fixed window) -----------------------
+  RATE_LIMIT_DEFAULT_POINTS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .max(100_000)
+    .default(300),
+  RATE_LIMIT_DEFAULT_WINDOW_SECONDS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .max(86_400)
+    .default(60),
+  RATE_LIMIT_AUTH_POINTS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .max(100_000)
+    .default(15),
+  RATE_LIMIT_AUTH_WINDOW_SECONDS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .max(86_400)
+    .default(60),
+  RATE_LIMIT_MACHINE_POINTS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .max(100_000)
+    .default(300),
+  RATE_LIMIT_MACHINE_WINDOW_SECONDS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .max(86_400)
+    .default(60),
 });
 
 export type Env = z.infer<typeof envSchema>;
@@ -88,7 +158,20 @@ const PRODUCTION_GUARDED_KEYS = [
   'JWT_ACCESS_SECRET',
   'API_KEY_HMAC_SECRET',
   'TOTP_ENCRYPTION_KEY',
+  'PII_ENCRYPTION_KEY',
+  'PII_INDEX_SECRET',
 ] as const;
+
+/** Defaults shipped for local development; never acceptable in production. */
+const DEV_SECRET_DEFAULTS: Readonly<Record<string, string>> = {
+  JWT_ACCESS_SECRET: 'dev-only-access-secret-please-change-0123456789',
+  API_KEY_HMAC_SECRET: 'dev-only-api-key-hmac-secret-please-change-0123456789',
+  TOTP_ENCRYPTION_KEY:
+    '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
+  PII_ENCRYPTION_KEY:
+    'fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210',
+  PII_INDEX_SECRET: 'dev-only-pii-index-secret-please-change-0123456789',
+};
 
 /**
  * Validates raw `process.env` once at bootstrap. Fails fast with a readable
@@ -108,9 +191,16 @@ export function validateEnv(raw: Record<string, unknown>): Env {
   const env = result.data;
 
   if (env.NODE_ENV === 'production') {
-    const insecure = PRODUCTION_GUARDED_KEYS.filter((key) =>
-      String(raw[key] ?? '').startsWith(DEV_SECRET_PREFIX),
-    );
+    const insecure = PRODUCTION_GUARDED_KEYS.filter((key) => {
+      const rawValue = raw[key];
+      const value = typeof rawValue === 'string' ? rawValue : '';
+
+      return (
+        value.length === 0 ||
+        value.startsWith(DEV_SECRET_PREFIX) ||
+        value === DEV_SECRET_DEFAULTS[key]
+      );
+    });
 
     if (insecure.length > 0) {
       throw new Error(

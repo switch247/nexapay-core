@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 
 import type { Env } from '../config/env.schema';
 import { Public } from '../http/public.decorator';
+import { SkipRateLimit } from '../http/rate-limit.decorator';
 import { HEALTH_ROUTE, type ServiceHealth } from './health.types';
 
 /**
@@ -10,6 +11,7 @@ import { HEALTH_ROUTE, type ServiceHealth } from './health.types';
  * Mongo, Redis, Kafka) are added in the observability milestone.
  */
 @Public()
+@SkipRateLimit()
 @Controller(HEALTH_ROUTE)
 export class HealthController {
   constructor(private readonly configService: ConfigService<Env, true>) {}

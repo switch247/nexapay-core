@@ -5,3 +5,4 @@ export * from './health/health.controller';
 export * from './health/health.types';
 export * from './http/configure-app';
 export * from './http/public.decorator';
+export * from './http/rate-limit.decorator';
