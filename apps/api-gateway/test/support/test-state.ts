@@ -3,11 +3,12 @@ import { getConnectionToken } from '@nestjs/mongoose';
 import { configureApp } from '@nexapay/common';
 import type Redis from 'ioredis';
 import type { Connection } from 'mongoose';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 
 import { REDIS_CLIENT } from '../../src/domain/ports/tokens';
 
 /** Mirror the production bootstrap so routing/cookies/pipes behave identically. */
-export function bootstrapTestApp(app: INestApplication): void {
+export function bootstrapTestApp(app: NestExpressApplication): void {
   configureApp(app);
 }
 

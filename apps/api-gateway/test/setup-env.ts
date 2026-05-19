@@ -11,3 +11,6 @@ process.env.REDIS_URL = 'redis://127.0.0.1:6379/1';
 // Keep password hashing cheap in tests; production defaults stay at 10+.
 process.env.BCRYPT_ROUNDS = '8';
 process.env.COOKIE_SECURE = 'false';
+
+// CORS allow-list used by the hardening e2e suite.
+process.env.CORS_ORIGINS = 'http://localhost:5173,https://portal.example.test';
