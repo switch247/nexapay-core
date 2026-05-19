@@ -46,7 +46,7 @@ cp .env.example .env          # optional for M1
 bun run build                 # build all four services
 bun run lint
 bun run test                  # unit tests
-bun run test:e2e              # Supertest e2e (health endpoints)
+bun run test:e2e              # Supertest e2e against real Mongo/Redis
 bun run start:dev:gateway     # http://localhost:3000/health
 ```
 
@@ -55,10 +55,10 @@ bun run start:dev:gateway     # http://localhost:3000/health
 | # | Milestone | Status |
 |---|---|---|
 | M1 | Monorepo foundation, toolchain lock, shared libs | ✅ |
-| M2 | Identity, sessions, RBAC | ⏳ |
-| M3 | TOTP 2FA, authorization hardening | ⏳ |
-| M4 | Merchant API keys | ⏳ |
-| M5 | Payload encryption, HTTP hardening, rate limits | ⏳ |
+| M2 | Identity, sessions, RBAC | ✅ |
+| M3 | TOTP 2FA, authorization hardening | ✅ |
+| M4 | Merchant API keys | ✅ |
+| M5 | Payload encryption, HTTP hardening, rate limits | ✅ |
 | M6 | Ledger core (MySQL double entry) | ⏳ |
 | M7 | Switchable gRPC/REST transport | ⏳ |
 | M8 | Payments, Kafka producer | ⏳ |
