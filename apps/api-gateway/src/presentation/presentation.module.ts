@@ -8,6 +8,7 @@ import { AuthController } from './http/auth/auth.controller';
 import { TwoFactorController } from './http/auth/two-factor.controller';
 import { AuthCookieService } from './http/auth-cookie.service';
 import { MerchantController } from './http/merchants/merchant.controller';
+import { PaymentsController } from './http/payments/payment.controller';
 
 @Module({
   imports: [ApplicationModule],
@@ -17,6 +18,7 @@ import { MerchantController } from './http/merchants/merchant.controller';
     ApiKeysController,
     MerchantApiKeyController,
     MerchantController,
+    PaymentsController,
     AdminController,
   ],
   providers: [AuthCookieService],

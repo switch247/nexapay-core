@@ -23,6 +23,8 @@ const STATUS_BY_CODE: Record<DomainErrorCode, number> = {
   RATE_LIMITED: 429,
   NOT_FOUND: 404,
   TOKEN_REUSE_DETECTED: 401,
+  PAYMENT_FAILED: 422,
+  LEDGER_UNAVAILABLE: 503,
 };
 
 interface ErrorBody {
