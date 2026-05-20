@@ -1,6 +1,12 @@
 import { Module } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 
+import type { Env } from '@nexapay/common';
+
+import { FEE_POLICY } from '../domain/ports/tokens';
+import { FeePolicy } from '../domain/value-objects/fee-policy';
 import { LedgerClientModule } from '../infrastructure/ledger/ledger-client.module';
+import { MessagingModule } from '../infrastructure/messaging/messaging.module';
 import { PersistenceModule } from '../infrastructure/persistence/mongo/persistence.module';
 import { RedisModule } from '../infrastructure/redis/redis.module';
 import { SecurityModule } from '../infrastructure/security/security.module';
@@ -19,6 +25,11 @@ import { LogoutUseCase } from './use-cases/auth/logout.use-case';
 import { RefreshSessionUseCase } from './use-cases/auth/refresh-session.use-case';
 import { RegisterMerchantUseCase } from './use-cases/auth/register-merchant.use-case';
 import { GetMerchantUseCase } from './use-cases/merchant/get-merchant.use-case';
+import {
+  CreatePaymentUseCase,
+  GetPaymentUseCase,
+  ListPaymentsUseCase,
+} from './use-cases/payments/payment.use-cases';
 import {
   ConfirmTwoFactorUseCase,
   DisableTwoFactorUseCase,
@@ -41,6 +52,9 @@ const USE_CASES = [
   RevokeApiKeyUseCase,
   ListMerchantsUseCase,
   GetMerchantUseCase,
+  CreatePaymentUseCase,
+  GetPaymentUseCase,
+  ListPaymentsUseCase,
 ] as const;
 
 /**
@@ -48,13 +62,33 @@ const USE_CASES = [
  * ports exposed by the domain.
  */
 @Module({
-  imports: [PersistenceModule, RedisModule, SecurityModule, LedgerClientModule],
-  providers: [SessionIssuer, ...USE_CASES],
+  imports: [
+    PersistenceModule,
+    RedisModule,
+    SecurityModule,
+    LedgerClientModule,
+    MessagingModule,
+  ],
+  providers: [
+    SessionIssuer,
+    {
+      provide: FEE_POLICY,
+      inject: [ConfigService],
+      useFactory: (config: ConfigService<Env, true>) =>
+        new FeePolicy(
+          config.get('PAYMENT_FEE_BPS', { infer: true }),
+          BigInt(config.get('PAYMENT_FEE_FIXED_MINOR', { infer: true })),
+        ),
+    },
+    ...USE_CASES,
+  ],
   exports: [
     PersistenceModule,
     RedisModule,
     SecurityModule,
     LedgerClientModule,
+    MessagingModule,
+    FEE_POLICY,
     SessionIssuer,
     ...USE_CASES,
   ],
