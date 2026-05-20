@@ -34,14 +34,21 @@ export interface LedgerTransportApp {
   readonly grpcUrl: string;
 }
 
+export interface LedgerTransportAppOptions {
+  /** Pin the gRPC port when another process has to know it in advance. */
+  readonly grpcPort?: number;
+}
+
 /**
  * Boots the same hybrid process used in production: an HTTP listener on an
- * ephemeral port plus a gRPC microservice on a free port. The transport e2e
- * suite drives both from the gateway's real adapters.
+ * ephemeral port plus a gRPC microservice on a free (or pinned) port. The
+ * transport e2e suite drives both from the gateway's real adapters.
  */
-export async function createLedgerTransportApp(): Promise<LedgerTransportApp> {
+export async function createLedgerTransportApp(
+  options: LedgerTransportAppOptions = {},
+): Promise<LedgerTransportApp> {
   const app = await buildApp();
-  const grpcPort = await findFreePort();
+  const grpcPort = options.grpcPort ?? (await findFreePort());
 
   app.connectMicroservice(ledgerGrpcOptions(`127.0.0.1:${grpcPort}`));
 

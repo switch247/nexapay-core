@@ -14,3 +14,16 @@ process.env.COOKIE_SECURE = 'false';
 
 // CORS allow-list used by the hardening e2e suite.
 process.env.CORS_ORIGINS = 'http://localhost:5173,https://portal.example.test';
+
+// Payments e2e boots a real ledger in-process. ConfigModule reads the
+// environment at import time, so the transport target and the ledger's own
+// MySQL schema are pinned here rather than inside the suite.
+process.env.MYSQL_HOST = '127.0.0.1';
+process.env.MYSQL_PORT = '3306';
+process.env.MYSQL_USER = 'root';
+process.env.MYSQL_PASSWORD = 'root';
+process.env.MYSQL_DATABASE = 'nexapay_payments_test';
+process.env.MYSQL_AUTO_CREATE_DATABASE = 'true';
+process.env.LEDGER_AUTO_MIGRATE = 'true';
+process.env.LEDGER_GRPC_PORT = '50151';
+process.env.LEDGER_GRPC_URL = '127.0.0.1:50151';
