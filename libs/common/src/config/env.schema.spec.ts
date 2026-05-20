@@ -79,6 +79,22 @@ describe('validateEnv', () => {
     expect(override.LEDGER_TIMEOUT_MS).toBe(750);
   });
 
+  it('keeps Kafka producers opt-in with safe fee defaults', () => {
+    const env = validateEnv({});
+
+    expect(env.KAFKA_ENABLED).toBe(false);
+    expect(env.KAFKA_BROKERS).toBe('127.0.0.1:9092');
+    expect(env.KAFKA_PAYMENT_TOPIC).toBe('nexapay.payments.v1');
+    expect(env.PAYMENT_FEE_BPS).toBe(290);
+    expect(env.PAYMENT_FEE_FIXED_MINOR).toBe(30);
+  });
+
+  it('rejects an impossible fee rate', () => {
+    expect(() => validateEnv({ PAYMENT_FEE_BPS: '10001' })).toThrow(
+      /PAYMENT_FEE_BPS/,
+    );
+  });
+
   it('refuses to boot in production with missing or development secrets', () => {
     expect(() => validateEnv({ NODE_ENV: 'production' })).toThrow(
       /development defaults/,

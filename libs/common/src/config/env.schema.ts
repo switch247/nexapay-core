@@ -59,6 +59,19 @@ export const envSchema = z.object({
   MONGO_URI: z.string().url().default('mongodb://127.0.0.1:27017/nexapay'),
 
   KAFKA_BROKERS: z.string().default('127.0.0.1:9092'),
+  /** Producers are opt-in so a sandbox without a broker still boots. */
+  KAFKA_ENABLED: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
+  KAFKA_CLIENT_ID: z.string().min(1).default('nexapay-api-gateway'),
+  KAFKA_PAYMENT_TOPIC: z.string().min(1).default('nexapay.payments.v1'),
+
+  // --- Payments ------------------------------------------------------------
+  /** Platform fee in basis points of the amount (290 = 2.90%). */
+  PAYMENT_FEE_BPS: z.coerce.number().int().min(0).max(10_000).default(290),
+  /** Fixed fee component in minor units of the payment currency. */
+  PAYMENT_FEE_FIXED_MINOR: z.coerce.number().int().min(0).default(30),
 
   // --- Identity / session security -----------------------------------------
   JWT_ACCESS_SECRET: z
