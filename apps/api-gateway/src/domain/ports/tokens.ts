@@ -15,6 +15,10 @@ export const SINGLE_USE_STORE = Symbol('SINGLE_USE_STORE');
 export const RATE_LIMITER = Symbol('RATE_LIMITER');
 export const REDIS_CLIENT = Symbol('REDIS_CLIENT');
 export const LEDGER_TRANSPORT = Symbol('LEDGER_TRANSPORT');
+export const PAYMENT_REPOSITORY = Symbol('PAYMENT_REPOSITORY');
+export const OUTBOX_REPOSITORY = Symbol('OUTBOX_REPOSITORY');
+export const PAYMENT_EVENT_PUBLISHER = Symbol('PAYMENT_EVENT_PUBLISHER');
+export const FEE_POLICY = Symbol('FEE_POLICY');
 export const CLOCK = Symbol('CLOCK');
 
 export interface Clock {

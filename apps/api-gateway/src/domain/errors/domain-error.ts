@@ -7,7 +7,9 @@ export type DomainErrorCode =
   | 'MFA_REQUIRED'
   | 'MFA_ENROLLMENT_REQUIRED'
   | 'RATE_LIMITED'
-  | 'TOKEN_REUSE_DETECTED';
+  | 'TOKEN_REUSE_DETECTED'
+  | 'PAYMENT_FAILED'
+  | 'LEDGER_UNAVAILABLE';
 
 /**
  * Base type for expected, typed failures. Presentation maps `code` to an HTTP
@@ -71,6 +73,20 @@ export class RateLimitExceededError extends DomainError {
       'RATE_LIMITED',
       'Too many requests; retry after the period indicated by Retry-After',
     );
+  }
+}
+
+/** The ledger rejected the posting for a business reason (not retryable). */
+export class PaymentFailedError extends DomainError {
+  constructor(message: string) {
+    super('PAYMENT_FAILED', message);
+  }
+}
+
+/** The ledger could not be reached or was too contended; retry later. */
+export class LedgerUnavailableError extends DomainError {
+  constructor(message = 'The ledger is temporarily unavailable') {
+    super('LEDGER_UNAVAILABLE', message);
   }
 }
 
