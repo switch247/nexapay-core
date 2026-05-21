@@ -73,6 +73,18 @@ export const envSchema = z.object({
   /** Fixed fee component in minor units of the payment currency. */
   PAYMENT_FEE_FIXED_MINOR: z.coerce.number().int().min(0).default(30),
 
+  // --- Legacy bank (SOAP simulator + adapter) ------------------------------
+  /** Port the mock bank's SOAP listener binds; the health API keeps PORT. */
+  BANK_SOAP_PORT: z.coerce.number().int().positive().max(65_535).default(4_011),
+  /** WSDL endpoint used by the worker's SOAP client. */
+  BANK_SOAP_URL: z.string().url().default('http://127.0.0.1:4011/bank/soap'),
+  BANK_SOAP_TIMEOUT_MS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .max(60_000)
+    .default(5_000),
+
   // --- Identity / session security -----------------------------------------
   JWT_ACCESS_SECRET: z
     .string()

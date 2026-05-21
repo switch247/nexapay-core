@@ -95,6 +95,30 @@ describe('validateEnv', () => {
     );
   });
 
+  it('defaults the legacy bank to the local SOAP simulator', () => {
+    const env = validateEnv({});
+
+    expect(env.BANK_SOAP_PORT).toBe(4_011);
+    expect(env.BANK_SOAP_URL).toBe('http://127.0.0.1:4011/bank/soap');
+    expect(env.BANK_SOAP_TIMEOUT_MS).toBe(5_000);
+
+    const override = validateEnv({
+      BANK_SOAP_PORT: '40110',
+      BANK_SOAP_URL: 'http://bank.internal:8080/bank/soap',
+      BANK_SOAP_TIMEOUT_MS: '1200',
+    });
+
+    expect(override.BANK_SOAP_PORT).toBe(40_110);
+    expect(override.BANK_SOAP_URL).toBe('http://bank.internal:8080/bank/soap');
+    expect(override.BANK_SOAP_TIMEOUT_MS).toBe(1_200);
+  });
+
+  it('rejects a bank URL that is not absolute', () => {
+    expect(() => validateEnv({ BANK_SOAP_URL: 'bank/soap' })).toThrow(
+      /BANK_SOAP_URL/,
+    );
+  });
+
   it('refuses to boot in production with missing or development secrets', () => {
     expect(() => validateEnv({ NODE_ENV: 'production' })).toThrow(
       /development defaults/,
