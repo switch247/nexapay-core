@@ -1,6 +1,6 @@
 # M1 — Monorepo foundation, toolchain lock, shared libs
 
-**Status:** gate passed · **Date:** 2026-11-18
+**Status:** gate passed · **Date:** 2026-05-18
 
 ## Scope delivered
 

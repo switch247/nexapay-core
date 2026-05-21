@@ -1,6 +1,6 @@
 # M7 — Switchable gRPC/REST transport
 
-**Status:** gate passed · **Date:** 2026-11-19
+**Status:** gate passed · **Date:** 2026-05-19
 
 ## Scope delivered
 

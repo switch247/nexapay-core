@@ -1,6 +1,6 @@
 # M2 — Mongo identity model, password auth, rotating sessions
 
-**Status:** gate passed · **Date:** 2026-11-19
+**Status:** gate passed · **Date:** 2026-05-19
 
 ## Scope delivered
 

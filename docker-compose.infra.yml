@@ -1,6 +1,4 @@
-# Development dependencies for local verification and integration tests.
-# The full one-command application stack (with all four services and nginx)
-# arrives in the containerization milestone.
+# Local dependencies for development, verification and integration tests.
 services:
   mongo:
     image: mongo:7

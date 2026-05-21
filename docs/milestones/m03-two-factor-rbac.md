@@ -1,6 +1,6 @@
 # M3 — TOTP two-factor, step-up sessions, RBAC reads
 
-**Status:** gate passed · **Date:** 2026-11-19
+**Status:** gate passed · **Date:** 2026-05-19
 
 ## Scope delivered
 

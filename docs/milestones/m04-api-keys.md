@@ -1,6 +1,6 @@
 # M4 — Merchant API keys and the machine surface
 
-**Status:** gate passed · **Date:** 2026-11-19
+**Status:** gate passed · **Date:** 2026-05-19
 
 ## Scope delivered
 

@@ -1,6 +1,6 @@
 # M6 — Ledger core (MySQL double entry)
 
-**Status:** gate passed · **Date:** 2026-11-19
+**Status:** gate passed · **Date:** 2026-05-19
 
 ## Scope delivered
 

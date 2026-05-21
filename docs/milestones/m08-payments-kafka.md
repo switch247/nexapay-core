@@ -1,6 +1,6 @@
 # M8 — Payments and Kafka producer
 
-**Status:** gate passed · **Date:** 2026-11-20
+**Status:** gate passed · **Date:** 2026-05-20
 
 ## Scope delivered
 
