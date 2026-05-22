@@ -29,3 +29,36 @@ export interface PaymentSucceededPayload {
   readonly ledgerTransactionId: string;
   readonly createdAt: string;
 }
+
+/**
+ * Wire envelope produced by the gateway outbox and consumed by the worker.
+ * `eventId` is the idempotency key: a redelivered message must not settle or
+ * notify twice.
+ */
+export interface PaymentEventEnvelope {
+  readonly eventId: string;
+  readonly type: PaymentEventType;
+  readonly occurredAt: string;
+  readonly data: PaymentSucceededPayload;
+}
+
+/** Narrowing guard for untrusted broker or HTTP input. */
+export function isPaymentEventEnvelope(
+  value: unknown,
+): value is PaymentEventEnvelope {
+  if (typeof value !== 'object' || value === null) {
+    return false;
+  }
+
+  const candidate = value as Record<string, unknown>;
+  const data = candidate['data'];
+
+  return (
+    typeof candidate['eventId'] === 'string' &&
+    candidate['eventId'].length > 0 &&
+    candidate['type'] === PAYMENT_EVENT_TYPES.SUCCEEDED &&
+    typeof candidate['occurredAt'] === 'string' &&
+    typeof data === 'object' &&
+    data !== null
+  );
+}
