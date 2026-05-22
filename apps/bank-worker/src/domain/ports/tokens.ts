@@ -1,2 +1,20 @@
-/** Injection token for the provider-neutral bank port. */
 export const BANK_GATEWAY = Symbol('BANK_GATEWAY');
+
+export const LEDGER_TRANSPORT = Symbol('LEDGER_TRANSPORT');
+export const PAYMENT_EVENT_CONSUMER = Symbol('PAYMENT_EVENT_CONSUMER');
+export const SETTLEMENT_REPOSITORY = Symbol('SETTLEMENT_REPOSITORY');
+export const PAYOUT_ACCOUNT_REPOSITORY = Symbol('PAYOUT_ACCOUNT_REPOSITORY');
+export const PROCESSED_EVENT_REPOSITORY = Symbol('PROCESSED_EVENT_REPOSITORY');
+export const WEBHOOK_ENDPOINT_REPOSITORY = Symbol(
+  'WEBHOOK_ENDPOINT_REPOSITORY',
+);
+export const WEBHOOK_DELIVERY_REPOSITORY = Symbol(
+  'WEBHOOK_DELIVERY_REPOSITORY',
+);
+export const WEBHOOK_SENDER = Symbol('WEBHOOK_SENDER');
+export const NOTIFICATION_SENDER = Symbol('NOTIFICATION_SENDER');
+export const CLOCK = Symbol('CLOCK');
+
+export interface Clock {
+  now(): Date;
+}
