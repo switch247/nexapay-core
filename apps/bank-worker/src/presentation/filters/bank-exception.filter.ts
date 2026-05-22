@@ -13,6 +13,11 @@ import {
   isRetryableBankError,
 } from '@nexapay/contracts';
 
+import {
+  WorkerError,
+  type WorkerErrorCode,
+} from '../../domain/errors/worker-error';
+
 const STATUS_BY_CODE: Record<BankErrorCode, number> = {
   INVALID_REQUEST: 400,
   INVALID_ACCOUNT: 404,
@@ -26,6 +31,15 @@ const STATUS_BY_CODE: Record<BankErrorCode, number> = {
   UNAVAILABLE: 503,
   MALFORMED_RESPONSE: 502,
   INTERNAL: 500,
+};
+
+const STATUS_BY_WORKER_CODE: Record<WorkerErrorCode, number> = {
+  VALIDATION_ERROR: 400,
+  NOT_FOUND: 404,
+  CONFLICT: 409,
+  SETTLEMENT_REJECTED: 422,
+  SETTLEMENT_UNAVAILABLE: 503,
+  EVENT_INVALID: 400,
 };
 
 interface ErrorBody {
@@ -54,6 +68,23 @@ export class BankExceptionFilter implements ExceptionFilter {
       const statusCode = STATUS_BY_CODE[exception.code];
 
       if (isRetryableBankError(exception.code)) {
+        response.setHeader('Retry-After', '1');
+      }
+
+      this.write(response, {
+        statusCode,
+        code: exception.code,
+        message: exception.message,
+        timestamp: new Date().toISOString(),
+        path,
+      });
+      return;
+    }
+
+    if (exception instanceof WorkerError) {
+      const statusCode = STATUS_BY_WORKER_CODE[exception.code];
+
+      if (exception.retryable) {
         response.setHeader('Retry-After', '1');
       }
 

@@ -37,6 +37,8 @@ export interface LedgerTransportApp {
 export interface LedgerTransportAppOptions {
   /** Pin the gRPC port when another process has to know it in advance. */
   readonly grpcPort?: number;
+  /** Pin the HTTP port for a client whose URL is fixed by configuration. */
+  readonly httpPort?: number;
 }
 
 /**
@@ -52,7 +54,7 @@ export async function createLedgerTransportApp(
 
   app.connectMicroservice(ledgerGrpcOptions(`127.0.0.1:${grpcPort}`));
 
-  await app.listen(0);
+  await app.listen(options.httpPort ?? 0);
   await app.startAllMicroservices();
 
   const url = new URL(await app.getUrl());
