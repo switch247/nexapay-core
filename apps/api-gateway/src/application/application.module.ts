@@ -3,13 +3,24 @@ import { ConfigService } from '@nestjs/config';
 
 import type { Env } from '@nexapay/common';
 
-import { FEE_POLICY } from '../domain/ports/tokens';
+import type {
+  OutboxRepository,
+  PaymentEventPublisher,
+} from '../domain/ports/payments';
+import {
+  CLOCK,
+  FEE_POLICY,
+  OUTBOX_REPOSITORY,
+  PAYMENT_EVENT_PUBLISHER,
+  type Clock,
+} from '../domain/ports/tokens';
 import { FeePolicy } from '../domain/value-objects/fee-policy';
 import { LedgerClientModule } from '../infrastructure/ledger/ledger-client.module';
 import { MessagingModule } from '../infrastructure/messaging/messaging.module';
 import { PersistenceModule } from '../infrastructure/persistence/mongo/persistence.module';
 import { RedisModule } from '../infrastructure/redis/redis.module';
 import { SecurityModule } from '../infrastructure/security/security.module';
+import { OutboxRelay } from './services/outbox-relay.service';
 import { SessionIssuer } from './services/session-issuer.service';
 import { ListMerchantsUseCase } from './use-cases/admin/list-merchants.use-case';
 import {
@@ -72,6 +83,26 @@ const USE_CASES = [
   providers: [
     SessionIssuer,
     {
+      provide: OutboxRelay,
+      inject: [
+        OUTBOX_REPOSITORY,
+        PAYMENT_EVENT_PUBLISHER,
+        CLOCK,
+        ConfigService,
+      ],
+      useFactory: (
+        outbox: OutboxRepository,
+        publisher: PaymentEventPublisher,
+        clock: Clock,
+        config: ConfigService<Env, true>,
+      ) =>
+        new OutboxRelay(outbox, publisher, clock, {
+          enabled: config.get('OUTBOX_RELAY_ENABLED', { infer: true }),
+          intervalMs: config.get('OUTBOX_RELAY_INTERVAL_MS', { infer: true }),
+          batchSize: config.get('OUTBOX_RELAY_BATCH_SIZE', { infer: true }),
+        }),
+    },
+    {
       provide: FEE_POLICY,
       inject: [ConfigService],
       useFactory: (config: ConfigService<Env, true>) =>
@@ -90,6 +121,7 @@ const USE_CASES = [
     MessagingModule,
     FEE_POLICY,
     SessionIssuer,
+    OutboxRelay,
     ...USE_CASES,
   ],
 })

@@ -27,3 +27,7 @@ process.env.MYSQL_AUTO_CREATE_DATABASE = 'true';
 process.env.LEDGER_AUTO_MIGRATE = 'true';
 process.env.LEDGER_GRPC_PORT = '50151';
 process.env.LEDGER_GRPC_URL = '127.0.0.1:50151';
+
+// The outbox relay e2e drives `runOnce` explicitly; the timer must not race it.
+process.env.OUTBOX_RELAY_ENABLED = 'false';
+process.env.OUTBOX_RELAY_BATCH_SIZE = '2';
