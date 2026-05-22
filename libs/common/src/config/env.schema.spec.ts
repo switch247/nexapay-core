@@ -85,8 +85,39 @@ describe('validateEnv', () => {
     expect(env.KAFKA_ENABLED).toBe(false);
     expect(env.KAFKA_BROKERS).toBe('127.0.0.1:9092');
     expect(env.KAFKA_PAYMENT_TOPIC).toBe('nexapay.payments.v1');
+    expect(env.KAFKA_CONSUMER_GROUP).toBe('nexapay-bank-worker');
+    expect(env.KAFKA_DLQ_TOPIC).toBe('nexapay.payments.v1.dlq');
     expect(env.PAYMENT_FEE_BPS).toBe(290);
     expect(env.PAYMENT_FEE_FIXED_MINOR).toBe(30);
+  });
+
+  it('defaults the outbox relay, settlement and webhook pipeline', () => {
+    const env = validateEnv({});
+
+    expect(env.OUTBOX_RELAY_ENABLED).toBe(true);
+    expect(env.OUTBOX_RELAY_INTERVAL_MS).toBe(5_000);
+    expect(env.OUTBOX_RELAY_BATCH_SIZE).toBe(50);
+    expect(env.SETTLEMENT_BANK_ACCOUNT).toBe('1000000001');
+    expect(env.SETTLEMENT_LEDGER_ACCOUNT).toBe('platform:bank');
+    expect(env.WEBHOOK_MAX_ATTEMPTS).toBe(5);
+    expect(env.WEBHOOK_DISPATCH_INTERVAL_MS).toBe(1_000);
+    expect(env.WEBHOOK_TIMEOUT_MS).toBe(5_000);
+
+    const override = validateEnv({
+      OUTBOX_RELAY_ENABLED: 'false',
+      SETTLEMENT_BANK_ACCOUNT: '2000000001',
+      WEBHOOK_MAX_ATTEMPTS: '3',
+    });
+
+    expect(override.OUTBOX_RELAY_ENABLED).toBe(false);
+    expect(override.SETTLEMENT_BANK_ACCOUNT).toBe('2000000001');
+    expect(override.WEBHOOK_MAX_ATTEMPTS).toBe(3);
+  });
+
+  it('rejects a settlement account that is not a bank account number', () => {
+    expect(() =>
+      validateEnv({ SETTLEMENT_BANK_ACCOUNT: 'settlement' }),
+    ).toThrow(/SETTLEMENT_BANK_ACCOUNT/);
   });
 
   it('rejects an impossible fee rate', () => {
@@ -146,6 +177,7 @@ describe('validateEnv', () => {
       TOTP_ENCRYPTION_KEY: '1'.repeat(64),
       PII_ENCRYPTION_KEY: '2'.repeat(64),
       PII_INDEX_SECRET: 'c'.repeat(40),
+      WEBHOOK_SIGNING_SECRET: 'd'.repeat(40),
     });
 
     expect(env.NODE_ENV).toBe('production');

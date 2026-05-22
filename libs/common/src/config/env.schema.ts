@@ -66,6 +66,81 @@ export const envSchema = z.object({
     .transform((value) => value === 'true'),
   KAFKA_CLIENT_ID: z.string().min(1).default('nexapay-api-gateway'),
   KAFKA_PAYMENT_TOPIC: z.string().min(1).default('nexapay.payments.v1'),
+  /** Consumer group used by the worker's settlement pipeline. */
+  KAFKA_CONSUMER_GROUP: z.string().min(1).default('nexapay-bank-worker'),
+  /** Poison messages are parked here after the in-process retries. */
+  KAFKA_DLQ_TOPIC: z.string().min(1).default('nexapay.payments.v1.dlq'),
+
+  // --- Transactional outbox relay ------------------------------------------
+  /** When enabled, pending outbox rows are retried on a timer. */
+  OUTBOX_RELAY_ENABLED: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((value) => value === 'true'),
+  OUTBOX_RELAY_INTERVAL_MS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .max(300_000)
+    .default(5_000),
+  OUTBOX_RELAY_BATCH_SIZE: z.coerce
+    .number()
+    .int()
+    .positive()
+    .max(1_000)
+    .default(50),
+
+  // --- Settlement ----------------------------------------------------------
+  /** Bank account the platform pays merchants from. */
+  SETTLEMENT_BANK_ACCOUNT: z
+    .string()
+    .regex(/^\d{6,20}$/, 'must be 6-20 digits')
+    .default('1000000001'),
+  /** Ledger account credited when a settlement leaves the payable balance. */
+  SETTLEMENT_LEDGER_ACCOUNT: z.string().min(1).default('platform:bank'),
+
+  // --- Merchant webhooks ---------------------------------------------------
+  /** Master key for deriving per-endpoint signing secrets (never sent to merchants). */
+  WEBHOOK_SIGNING_SECRET: z
+    .string()
+    .min(32)
+    .default('dev-only-webhook-signing-secret-please-change-0123456789'),
+  WEBHOOK_TIMEOUT_MS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .max(60_000)
+    .default(5_000),
+  WEBHOOK_MAX_ATTEMPTS: z.coerce.number().int().positive().max(50).default(5),
+  WEBHOOK_BASE_BACKOFF_MS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .max(300_000)
+    .default(1_000),
+  WEBHOOK_MAX_BACKOFF_MS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .max(3_600_000)
+    .default(60_000),
+  WEBHOOK_DISPATCH_INTERVAL_MS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .max(300_000)
+    .default(1_000),
+  /** Set to false to run the HTTP surface without a background sender. */
+  WEBHOOK_DISPATCH_ENABLED: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((value) => value === 'true'),
+  WEBHOOK_DISPATCH_BATCH_SIZE: z.coerce
+    .number()
+    .int()
+    .positive()
+    .max(1_000)
+    .default(50),
 
   // --- Payments ------------------------------------------------------------
   /** Platform fee in basis points of the amount (290 = 2.90%). */
@@ -213,6 +288,7 @@ const PRODUCTION_GUARDED_KEYS = [
   'TOTP_ENCRYPTION_KEY',
   'PII_ENCRYPTION_KEY',
   'PII_INDEX_SECRET',
+  'WEBHOOK_SIGNING_SECRET',
 ] as const;
 
 /** Defaults shipped for local development; never acceptable in production. */
@@ -224,6 +300,8 @@ const DEV_SECRET_DEFAULTS: Readonly<Record<string, string>> = {
   PII_ENCRYPTION_KEY:
     'fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210',
   PII_INDEX_SECRET: 'dev-only-pii-index-secret-please-change-0123456789',
+  WEBHOOK_SIGNING_SECRET:
+    'dev-only-webhook-signing-secret-please-change-0123456789',
 };
 
 /**
