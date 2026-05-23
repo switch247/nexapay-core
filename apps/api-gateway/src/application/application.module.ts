@@ -12,11 +12,14 @@ import {
   FEE_POLICY,
   OUTBOX_REPOSITORY,
   PAYMENT_EVENT_PUBLISHER,
+  SANDBOX_SIMULATOR,
+  WORKER_WEBHOOK_CLIENT,
   type Clock,
 } from '../domain/ports/tokens';
 import { FeePolicy } from '../domain/value-objects/fee-policy';
 import { LedgerClientModule } from '../infrastructure/ledger/ledger-client.module';
 import { MessagingModule } from '../infrastructure/messaging/messaging.module';
+import { MockBankSimulatorClient } from '../infrastructure/sandbox/mock-bank-simulator.client';
 import { PersistenceModule } from '../infrastructure/persistence/mongo/persistence.module';
 import { RedisModule } from '../infrastructure/redis/redis.module';
 import { SecurityModule } from '../infrastructure/security/security.module';
@@ -42,10 +45,20 @@ import {
   ListPaymentsUseCase,
 } from './use-cases/payments/payment.use-cases';
 import {
+  DeletePortalWebhookUseCase,
+  ListPortalWebhookDeliveriesUseCase,
+  ListPortalWebhooksUseCase,
+  RegisterPortalWebhookUseCase,
+  ReplayPortalWebhookDeliveryUseCase,
+  RotatePortalWebhookSecretUseCase,
+} from './use-cases/portal/webhook.use-cases';
+import { ResetSandboxUseCase } from './use-cases/portal/reset-sandbox.use-case';
+import {
   ConfirmTwoFactorUseCase,
   DisableTwoFactorUseCase,
   StartTwoFactorUseCase,
 } from './use-cases/two-factor/two-factor.use-cases';
+import { WorkerWebhookHttpClient } from '../infrastructure/webhooks/worker-webhook.http-client';
 
 const USE_CASES = [
   RegisterMerchantUseCase,
@@ -66,6 +79,13 @@ const USE_CASES = [
   CreatePaymentUseCase,
   GetPaymentUseCase,
   ListPaymentsUseCase,
+  ListPortalWebhooksUseCase,
+  RegisterPortalWebhookUseCase,
+  DeletePortalWebhookUseCase,
+  RotatePortalWebhookSecretUseCase,
+  ListPortalWebhookDeliveriesUseCase,
+  ReplayPortalWebhookDeliveryUseCase,
+  ResetSandboxUseCase,
 ] as const;
 
 /**
@@ -111,6 +131,16 @@ const USE_CASES = [
           BigInt(config.get('PAYMENT_FEE_FIXED_MINOR', { infer: true })),
         ),
     },
+    {
+      provide: WORKER_WEBHOOK_CLIENT,
+      useExisting: WorkerWebhookHttpClient,
+    },
+    WorkerWebhookHttpClient,
+    {
+      provide: SANDBOX_SIMULATOR,
+      useExisting: MockBankSimulatorClient,
+    },
+    MockBankSimulatorClient,
     ...USE_CASES,
   ],
   exports: [
@@ -122,6 +152,8 @@ const USE_CASES = [
     FEE_POLICY,
     SessionIssuer,
     OutboxRelay,
+    WORKER_WEBHOOK_CLIENT,
+    SANDBOX_SIMULATOR,
     ...USE_CASES,
   ],
 })

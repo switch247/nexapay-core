@@ -1,4 +1,5 @@
 import {
+  ApiKeyEnvironment,
   PAYMENT_EVENT_TYPES,
   type PaymentEventEnvelope,
 } from '@nexapay/contracts';
@@ -57,6 +58,7 @@ export function parsePaymentEvent(value: unknown): PaymentEventEnvelope {
   const amount = requireMinorUnits(data, 'amount');
   const fee = requireMinorUnits(data, 'fee');
   const net = requireMinorUnits(data, 'net');
+  const environment = data['environment'];
 
   if (BigInt(amount) !== BigInt(fee) + BigInt(net)) {
     throw new InvalidEventError('amount must equal fee + net');
@@ -79,6 +81,10 @@ export function parsePaymentEvent(value: unknown): PaymentEventEnvelope {
       currency,
       ledgerTransactionId,
       createdAt: requireTimestamp(data, 'createdAt'),
+      ...(environment === ApiKeyEnvironment.TEST ||
+      environment === ApiKeyEnvironment.LIVE
+        ? { environment }
+        : {}),
     },
   };
 }
