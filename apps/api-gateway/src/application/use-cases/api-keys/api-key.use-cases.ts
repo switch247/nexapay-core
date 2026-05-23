@@ -19,6 +19,11 @@ import {
   CLOCK,
   type Clock,
 } from '../../../domain/ports/tokens';
+import type {
+  Cursor,
+  PageRequest,
+  PageResult,
+} from '../../../domain/ports/pagination';
 import { ApiKeySecret } from '../../../domain/value-objects/api-key-secret.vo';
 
 export interface CreateApiKeyCommand {
@@ -67,6 +72,8 @@ export class CreateApiKeyUseCase {
 export interface ListApiKeysQuery {
   readonly merchantId: string;
   readonly environment?: ApiKeyEnvironment;
+  readonly limit?: number;
+  readonly cursor?: Cursor;
 }
 
 @Injectable()
@@ -76,8 +83,17 @@ export class ListApiKeysUseCase {
     private readonly apiKeys: ApiKeyRepository,
   ) {}
 
-  async execute(query: ListApiKeysQuery): Promise<ApiKey[]> {
-    return this.apiKeys.listByMerchant(query.merchantId, query.environment);
+  async execute(query: ListApiKeysQuery): Promise<PageResult<ApiKey>> {
+    const page: PageRequest = {
+      limit: Math.min(Math.max(query.limit ?? 50, 1), 200),
+      ...(query.cursor !== undefined ? { cursor: query.cursor } : {}),
+    };
+
+    return this.apiKeys.listByMerchant(
+      query.merchantId,
+      query.environment,
+      page,
+    );
   }
 }
 

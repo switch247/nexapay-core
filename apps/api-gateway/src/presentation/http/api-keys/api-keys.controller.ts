@@ -9,6 +9,7 @@ import {
   Query,
 } from '@nestjs/common';
 import { Role } from '@nexapay/contracts';
+import { encodeCursor } from '@nexapay/contracts';
 
 import {
   CreateApiKeyUseCase,
@@ -16,6 +17,7 @@ import {
   RevokeApiKeyUseCase,
   RotateApiKeyUseCase,
 } from '../../../application/use-cases/api-keys/api-key.use-cases';
+import { parsePageRequest } from '../../../application/services/cursors';
 import { RequireTwoFactor, Roles } from '../../decorators/auth.decorators';
 import { CurrentUser } from '../../decorators/current-auth.decorator';
 import type { UserPrincipal } from '../../http/principal';
@@ -39,15 +41,29 @@ export class ApiKeysController {
   async list(
     @CurrentUser() principal: UserPrincipal,
     @Query() query: ListApiKeysQueryDto,
-  ): Promise<{ data: ApiKeyResponse[] }> {
-    const apiKeys = await this.listApiKeys.execute({
+  ): Promise<{ data: ApiKeyResponse[]; nextCursor?: string }> {
+    const page = parsePageRequest(query.limit, query.cursor);
+
+    const result = await this.listApiKeys.execute({
       merchantId: principal.merchantId,
       ...(query.environment !== undefined
         ? { environment: query.environment }
         : {}),
+      limit: page.limit,
+      ...(page.cursor !== undefined ? { cursor: page.cursor } : {}),
     });
 
-    return { data: apiKeys.map((apiKey) => toApiKeyResponse(apiKey)) };
+    return {
+      data: result.items.map((apiKey) => toApiKeyResponse(apiKey)),
+      ...(result.nextCursor !== undefined
+        ? {
+            nextCursor: encodeCursor({
+              createdAt: result.nextCursor.createdAt.toISOString(),
+              id: result.nextCursor.id,
+            }),
+          }
+        : {}),
+    };
   }
 
   @RequireTwoFactor()
