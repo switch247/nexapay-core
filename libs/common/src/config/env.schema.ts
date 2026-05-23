@@ -160,6 +160,17 @@ export const envSchema = z.object({
     .max(60_000)
     .default(5_000),
 
+  // --- Bank worker (internal webhook/settlement surface) --------------------
+  /** Base URL of the bank-worker HTTP API. Internal-only, not public. */
+  WORKER_HTTP_URL: z.string().url().default('http://127.0.0.1:3002'),
+  /** Timeout for calls to the bank worker. */
+  WORKER_TIMEOUT_MS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .max(60_000)
+    .default(5_000),
+
   // --- Identity / session security -----------------------------------------
   JWT_ACCESS_SECRET: z
     .string()
