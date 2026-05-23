@@ -10,6 +10,9 @@ import {
 } from '@nestjs/common';
 import type { Response } from 'express';
 
+import type { ApiKeyEnvironment } from '@nexapay/contracts';
+import { encodeCursor } from '@nexapay/contracts';
+
 import {
   CreatePaymentUseCase,
   GetPaymentUseCase,
@@ -24,6 +27,7 @@ import {
 } from '../../decorators/auth.decorators';
 import { CurrentApiKey } from '../../decorators/current-auth.decorator';
 import type { ApiKeyPrincipal } from '../../http/principal';
+import { parsePageRequest } from '../../../application/services/cursors';
 import { CreatePaymentDto, ListPaymentsQueryDto } from './dto/payment.dto';
 
 const IDEMPOTENCY_PATTERN = /^[A-Za-z0-9._:-]{8,128}$/;
@@ -31,6 +35,7 @@ const IDEMPOTENCY_PATTERN = /^[A-Za-z0-9._:-]{8,128}$/;
 interface PaymentResponse {
   readonly paymentId: string;
   readonly merchantId: string;
+  readonly environment: ApiKeyEnvironment;
   readonly status: string;
   readonly amount: string;
   readonly fee: string;
@@ -68,6 +73,7 @@ export class PaymentsController {
   ): Promise<PaymentResponse> {
     const result = await this.createPayment.execute({
       merchantId: principal.merchantId,
+      environment: principal.environment,
       idempotencyKey: requireIdempotencyKey(idempotencyKey),
       amount: body.amount,
       currency: body.currency,
@@ -91,14 +97,25 @@ export class PaymentsController {
   async list(
     @CurrentApiKey() principal: ApiKeyPrincipal,
     @Query() query: ListPaymentsQueryDto,
-  ): Promise<{ data: readonly PaymentResponse[] }> {
-    const payments = await this.listPayments.execute(
+  ): Promise<{ data: readonly PaymentResponse[]; nextCursor?: string }> {
+    const page = parsePageRequest(query.limit, query.cursor);
+
+    const result = await this.listPayments.execute(
       principal.merchantId,
-      query.limit,
+      principal.environment,
+      page,
     );
 
     return {
-      data: payments.map((payment) => toPaymentResponse(payment, false)),
+      data: result.items.map((payment) => toPaymentResponse(payment, false)),
+      ...(result.nextCursor !== undefined
+        ? {
+            nextCursor: encodeCursor({
+              createdAt: result.nextCursor.createdAt.toISOString(),
+              id: result.nextCursor.id,
+            }),
+          }
+        : {}),
     };
   }
 
@@ -112,6 +129,7 @@ export class PaymentsController {
     const payment = await this.getPayment.execute(
       principal.merchantId,
       paymentId,
+      principal.environment,
     );
 
     return toPaymentResponse(payment, false);
@@ -144,6 +162,7 @@ function toPaymentResponse(
   return {
     paymentId: payment.paymentId,
     merchantId: payment.merchantId,
+    environment: payment.environment,
     status: payment.status,
     amount: payment.amount.toMinorUnits(),
     fee: payment.fee.toMinorUnits(),

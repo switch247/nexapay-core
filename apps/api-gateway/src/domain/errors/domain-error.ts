@@ -9,7 +9,8 @@ export type DomainErrorCode =
   | 'RATE_LIMITED'
   | 'TOKEN_REUSE_DETECTED'
   | 'PAYMENT_FAILED'
-  | 'LEDGER_UNAVAILABLE';
+  | 'LEDGER_UNAVAILABLE'
+  | 'UPSTREAM_UNAVAILABLE';
 
 /**
  * Base type for expected, typed failures. Presentation maps `code` to an HTTP
@@ -87,6 +88,13 @@ export class PaymentFailedError extends DomainError {
 export class LedgerUnavailableError extends DomainError {
   constructor(message = 'The ledger is temporarily unavailable') {
     super('LEDGER_UNAVAILABLE', message);
+  }
+}
+
+/** An internal service (worker, simulator) could not be reached. */
+export class UpstreamUnavailableError extends DomainError {
+  constructor(message = 'A downstream service is temporarily unavailable') {
+    super('UPSTREAM_UNAVAILABLE', message);
   }
 }
 

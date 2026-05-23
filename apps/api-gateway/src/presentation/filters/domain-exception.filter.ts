@@ -25,6 +25,7 @@ const STATUS_BY_CODE: Record<DomainErrorCode, number> = {
   TOKEN_REUSE_DETECTED: 401,
   PAYMENT_FAILED: 422,
   LEDGER_UNAVAILABLE: 503,
+  UPSTREAM_UNAVAILABLE: 503,
 };
 
 interface ErrorBody {

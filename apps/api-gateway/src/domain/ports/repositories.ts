@@ -4,6 +4,7 @@ import type { ApiKey } from '../entities/api-key.entity';
 import type { Merchant } from '../entities/merchant.entity';
 import type { Session } from '../entities/session.entity';
 import type { User } from '../entities/user.entity';
+import type { PageRequest, PageResult } from './pagination';
 
 export interface MerchantRepository {
   create(merchant: Merchant): Promise<void>;
@@ -33,8 +34,9 @@ export interface ApiKeyRepository {
   findById(apiKeyId: string): Promise<ApiKey | null>;
   listByMerchant(
     merchantId: string,
-    environment?: ApiKeyEnvironment,
-  ): Promise<ApiKey[]>;
+    environment: ApiKeyEnvironment | undefined,
+    page: PageRequest,
+  ): Promise<PageResult<ApiKey>>;
   save(apiKey: ApiKey): Promise<void>;
 }
 

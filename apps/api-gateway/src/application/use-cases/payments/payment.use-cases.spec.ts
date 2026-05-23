@@ -6,7 +6,7 @@ import {
   LedgerTransportError,
   type PostLedgerTransactionRequest,
 } from '@nexapay/contracts';
-import { PaymentStatus } from '@nexapay/contracts';
+import { ApiKeyEnvironment, PaymentStatus } from '@nexapay/contracts';
 
 import { Payment } from '../../../domain/entities/payment.entity';
 import {
@@ -20,6 +20,7 @@ import type {
   PaymentEventPublisher,
   PaymentRepository,
 } from '../../../domain/ports/payments';
+import type { PageRequest, PageResult } from '../../../domain/ports/pagination';
 import type { Clock } from '../../../domain/ports/tokens';
 import { FeePolicy } from '../../../domain/value-objects/fee-policy';
 import { Money } from '../../../domain/value-objects/money';
@@ -41,7 +42,7 @@ class FakePaymentRepository implements PaymentRepository {
       return false;
     }
 
-    const key = `${payment.merchantId}:${payment.idempotencyKey}`;
+    const key = `${payment.merchantId}:${payment.environment}:${payment.idempotencyKey}`;
     if (this.byKey.has(key)) {
       return false;
     }
@@ -53,30 +54,77 @@ class FakePaymentRepository implements PaymentRepository {
   async findById(
     merchantId: string,
     paymentId: string,
+    environment: ApiKeyEnvironment,
   ): Promise<Payment | null> {
     return (
       [...this.byKey.values()].find(
         (payment) =>
-          payment.merchantId === merchantId && payment.paymentId === paymentId,
+          payment.merchantId === merchantId &&
+          payment.paymentId === paymentId &&
+          payment.environment === environment,
       ) ?? null
     );
   }
 
   async findByIdempotencyKey(
     merchantId: string,
+    environment: ApiKeyEnvironment,
     idempotencyKey: string,
   ): Promise<Payment | null> {
-    return this.byKey.get(`${merchantId}:${idempotencyKey}`) ?? null;
-  }
-
-  async listByMerchant(merchantId: string): Promise<Payment[]> {
-    return [...this.byKey.values()].filter(
-      (payment) => payment.merchantId === merchantId,
+    return (
+      this.byKey.get(`${merchantId}:${environment}:${idempotencyKey}`) ?? null
     );
   }
 
+  async listByMerchant(
+    merchantId: string,
+    environment: ApiKeyEnvironment,
+    _page: PageRequest,
+  ): Promise<PageResult<Payment>> {
+    const items = [...this.byKey.values()].filter(
+      (payment) =>
+        payment.merchantId === merchantId &&
+        payment.environment === environment,
+    );
+
+    return { items };
+  }
+
+  async countByEnvironment(
+    merchantId: string,
+    environment: ApiKeyEnvironment,
+  ): Promise<number> {
+    return [...this.byKey.values()].filter(
+      (payment) =>
+        payment.merchantId === merchantId &&
+        payment.environment === environment,
+    ).length;
+  }
+
+  async deleteByEnvironment(
+    merchantId: string,
+    environment: ApiKeyEnvironment,
+  ): Promise<number> {
+    let deleted = 0;
+
+    for (const [key, payment] of this.byKey.entries()) {
+      if (
+        payment.merchantId === merchantId &&
+        payment.environment === environment
+      ) {
+        this.byKey.delete(key);
+        deleted += 1;
+      }
+    }
+
+    return deleted;
+  }
+
   seed(payment: Payment): void {
-    this.byKey.set(`${payment.merchantId}:${payment.idempotencyKey}`, payment);
+    this.byKey.set(
+      `${payment.merchantId}:${payment.environment}:${payment.idempotencyKey}`,
+      payment,
+    );
   }
 }
 
@@ -152,6 +200,7 @@ const clock: Clock = { now: () => NOW };
 
 const COMMAND: CreatePaymentCommand = {
   merchantId: MERCHANT,
+  environment: ApiKeyEnvironment.TEST,
   idempotencyKey: 'charge-00001',
   amount: '10000',
   currency: 'USD',
@@ -191,6 +240,7 @@ describe('CreatePaymentUseCase', () => {
 
     expect(result.replayed).toBe(false);
     expect(result.payment.status).toBe(PaymentStatus.SUCCEEDED);
+    expect(result.payment.environment).toBe(ApiKeyEnvironment.TEST);
     expect(result.payment.fee.toMinorUnits()).toBe('320');
     expect(result.payment.net.toMinorUnits()).toBe('9680');
     expect(result.payment.ledgerTransactionId).toBe('ledger-tx-1');
@@ -230,7 +280,11 @@ describe('CreatePaymentUseCase', () => {
     expect(posted?.idempotencyKey).toMatch(/^pay_[0-9a-f]{48}$/);
 
     expect(
-      await payments.findByIdempotencyKey(MERCHANT, 'charge-00001'),
+      await payments.findByIdempotencyKey(
+        MERCHANT,
+        ApiKeyEnvironment.TEST,
+        'charge-00001',
+      ),
     ).not.toBeNull();
     expect(outbox.events).toHaveLength(1);
     expect(outbox.events[0]).toMatchObject({
@@ -242,6 +296,7 @@ describe('CreatePaymentUseCase', () => {
         fee: '320',
         net: '9680',
         currency: 'USD',
+        environment: ApiKeyEnvironment.TEST,
         ledgerTransactionId: 'ledger-tx-1',
       },
     });
@@ -294,7 +349,13 @@ describe('CreatePaymentUseCase', () => {
 
     expect(ledger.ensureAccount).not.toHaveBeenCalled();
     expect(ledger.postTransaction).not.toHaveBeenCalled();
-    expect(await payments.listByMerchant(MERCHANT)).toHaveLength(0);
+    expect(
+      (
+        await payments.listByMerchant(MERCHANT, ApiKeyEnvironment.TEST, {
+          limit: 50,
+        })
+      ).items,
+    ).toHaveLength(0);
     expect(outbox.events).toHaveLength(0);
   });
 
@@ -310,7 +371,15 @@ describe('CreatePaymentUseCase', () => {
     await expect(unavailable.useCase.execute(COMMAND)).rejects.toBeInstanceOf(
       LedgerUnavailableError,
     );
-    expect(await unavailable.payments.listByMerchant(MERCHANT)).toHaveLength(0);
+    expect(
+      (
+        await unavailable.payments.listByMerchant(
+          MERCHANT,
+          ApiKeyEnvironment.TEST,
+          { limit: 50 },
+        )
+      ).items,
+    ).toHaveLength(0);
 
     const rejected = build();
     rejected.ledger.postTransaction.mockRejectedValueOnce(
@@ -343,6 +412,7 @@ describe('CreatePaymentUseCase', () => {
     const winner = Payment.createDraft({
       paymentId: '33333333-3333-4333-8333-333333333333',
       merchantId: MERCHANT,
+      environment: ApiKeyEnvironment.TEST,
       amount: Money.positive('10000', 'USD'),
       fee: Money.positive('320', 'USD'),
       idempotencyKey: COMMAND.idempotencyKey,

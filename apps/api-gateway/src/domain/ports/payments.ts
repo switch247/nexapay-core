@@ -1,14 +1,35 @@
+import type { ApiKeyEnvironment } from '@nexapay/contracts';
+
 import type { Payment } from '../entities/payment.entity';
+import type { PageRequest, PageResult } from './pagination';
 
 export interface PaymentRepository {
-  /** Returns false when the unique `(merchantId, idempotencyKey)` already exists. */
+  /** Returns false when the unique `(merchantId, environment, idempotencyKey)` exists. */
   create(payment: Payment): Promise<boolean>;
-  findById(merchantId: string, paymentId: string): Promise<Payment | null>;
+  findById(
+    merchantId: string,
+    paymentId: string,
+    environment: ApiKeyEnvironment,
+  ): Promise<Payment | null>;
   findByIdempotencyKey(
     merchantId: string,
+    environment: ApiKeyEnvironment,
     idempotencyKey: string,
   ): Promise<Payment | null>;
-  listByMerchant(merchantId: string, limit: number): Promise<Payment[]>;
+  listByMerchant(
+    merchantId: string,
+    environment: ApiKeyEnvironment,
+    page: PageRequest,
+  ): Promise<PageResult<Payment>>;
+  countByEnvironment(
+    merchantId: string,
+    environment: ApiKeyEnvironment,
+  ): Promise<number>;
+  /** Sandbox reset only: removes one tenant's TEST payments. */
+  deleteByEnvironment(
+    merchantId: string,
+    environment: ApiKeyEnvironment,
+  ): Promise<number>;
 }
 
 /** Transactional outbox row: written with the payment, relayed asynchronously. */

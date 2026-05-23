@@ -2,8 +2,14 @@ import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import type { Model } from 'mongoose';
 
+import { ApiKeyEnvironment } from '@nexapay/contracts';
+
 import { Payment } from '../../../../domain/entities/payment.entity';
 import type { PaymentRepository } from '../../../../domain/ports/payments';
+import type {
+  PageRequest,
+  PageResult,
+} from '../../../../domain/ports/pagination';
 import { Money } from '../../../../domain/value-objects/money';
 import { isDuplicateKeyError } from '../mongo-errors';
 import { PaymentRecord } from '../schemas/payment.schema';
@@ -11,10 +17,12 @@ import { PaymentRecord } from '../schemas/payment.schema';
 function toEntity(record: PaymentRecord): Payment {
   const description = record.description ?? undefined;
   const customerReference = record.customerReference ?? undefined;
+  const environment = record.environment ?? ApiKeyEnvironment.LIVE;
 
   return Payment.rehydrate({
     paymentId: record.paymentId,
     merchantId: record.merchantId,
+    environment,
     amount: Money.fromMinor(BigInt(record.amount), record.currency),
     fee: Money.fromMinor(BigInt(record.fee), record.currency),
     net: Money.fromMinor(BigInt(record.net), record.currency),
@@ -31,6 +39,15 @@ function toEntity(record: PaymentRecord): Payment {
   });
 }
 
+function cursorFilter(cursor: { createdAt: Date; id: string }) {
+  return {
+    $or: [
+      { createdAt: { $lt: cursor.createdAt } },
+      { createdAt: cursor.createdAt, paymentId: { $lt: cursor.id } },
+    ],
+  };
+}
+
 @Injectable()
 export class MongoPaymentRepository implements PaymentRepository {
   constructor(
@@ -45,6 +62,7 @@ export class MongoPaymentRepository implements PaymentRepository {
       await this.model.create({
         paymentId: props.paymentId,
         merchantId: props.merchantId,
+        environment: props.environment,
         amount: props.amount.toMinorUnits(),
         fee: props.fee.toMinorUnits(),
         net: props.net.toMinorUnits(),
@@ -77,9 +95,10 @@ export class MongoPaymentRepository implements PaymentRepository {
   async findById(
     merchantId: string,
     paymentId: string,
+    environment: ApiKeyEnvironment,
   ): Promise<Payment | null> {
     const record = await this.model
-      .findOne({ merchantId, paymentId })
+      .findOne({ merchantId, paymentId, environment })
       .lean<PaymentRecord>()
       .exec();
 
@@ -88,24 +107,72 @@ export class MongoPaymentRepository implements PaymentRepository {
 
   async findByIdempotencyKey(
     merchantId: string,
+    environment: ApiKeyEnvironment,
     idempotencyKey: string,
   ): Promise<Payment | null> {
     const record = await this.model
-      .findOne({ merchantId, idempotencyKey })
+      .findOne({ merchantId, environment, idempotencyKey })
       .lean<PaymentRecord>()
       .exec();
 
     return record ? toEntity(record) : null;
   }
 
-  async listByMerchant(merchantId: string, limit: number): Promise<Payment[]> {
+  async listByMerchant(
+    merchantId: string,
+    environment: ApiKeyEnvironment,
+    page: PageRequest,
+  ): Promise<PageResult<Payment>> {
+    const filter: Record<string, unknown> = { merchantId, environment };
+
+    if (page.cursor !== undefined) {
+      Object.assign(filter, cursorFilter(page.cursor));
+    }
+
+    // Fetch one extra to detect whether there is a next page.
+    const limit = page.limit + 1;
+
     const records = await this.model
-      .find({ merchantId })
+      .find(filter)
       .sort({ createdAt: -1, paymentId: -1 })
       .limit(limit)
       .lean<PaymentRecord[]>()
       .exec();
 
-    return records.map(toEntity);
+    const hasMore = records.length > page.limit;
+    const items = hasMore ? records.slice(0, -1) : records;
+
+    let nextCursor: { createdAt: Date; id: string } | undefined;
+
+    if (hasMore) {
+      const last = items[items.length - 1]!;
+      nextCursor = {
+        createdAt: last.createdAt,
+        id: last.paymentId,
+      };
+    }
+
+    return {
+      items: items.map(toEntity),
+      ...(nextCursor !== undefined ? { nextCursor } : {}),
+    };
+  }
+
+  async countByEnvironment(
+    merchantId: string,
+    environment: ApiKeyEnvironment,
+  ): Promise<number> {
+    return this.model.countDocuments({ merchantId, environment }).exec();
+  }
+
+  async deleteByEnvironment(
+    merchantId: string,
+    environment: ApiKeyEnvironment,
+  ): Promise<number> {
+    const result = await this.model
+      .deleteMany({ merchantId, environment })
+      .exec();
+
+    return result.deletedCount ?? 0;
   }
 }

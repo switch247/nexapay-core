@@ -1,4 +1,4 @@
-import { PaymentStatus } from '@nexapay/contracts';
+import { ApiKeyEnvironment, PaymentStatus } from '@nexapay/contracts';
 
 import { ValidationError } from '../errors/domain-error';
 import { Money } from '../value-objects/money';
@@ -12,6 +12,7 @@ function draft(overrides: Record<string, unknown> = {}): Payment {
   return Payment.createDraft({
     paymentId: '22222222-2222-4222-8222-222222222222',
     merchantId: MERCHANT,
+    environment: ApiKeyEnvironment.TEST,
     amount: Money.positive('1050', 'USD'),
     fee: Money.positive('30', 'USD'),
     idempotencyKey: 'charge-00001',

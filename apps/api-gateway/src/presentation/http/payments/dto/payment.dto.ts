@@ -43,4 +43,8 @@ export class ListPaymentsQueryDto {
   @Min(1)
   @Max(200)
   limit?: number;
+
+  @IsOptional()
+  @IsString()
+  cursor?: string;
 }

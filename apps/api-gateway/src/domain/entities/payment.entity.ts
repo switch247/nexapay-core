@@ -1,4 +1,4 @@
-import { PaymentStatus } from '@nexapay/contracts';
+import { type ApiKeyEnvironment, PaymentStatus } from '@nexapay/contracts';
 
 import { ValidationError } from '../errors/domain-error';
 import { type Money } from '../value-objects/money';
@@ -15,6 +15,8 @@ const MAX_CUSTOMER_REFERENCE = 120;
 export interface PaymentProps {
   readonly paymentId: string;
   readonly merchantId: string;
+  /** TEST for sandbox keys, LIVE for production keys. */
+  readonly environment: ApiKeyEnvironment;
   readonly amount: Money;
   readonly fee: Money;
   readonly net: Money;
@@ -34,6 +36,7 @@ export interface PaymentProps {
 export interface CreatePaymentInput {
   readonly paymentId: string;
   readonly merchantId: string;
+  readonly environment: ApiKeyEnvironment;
   readonly amount: Money;
   readonly fee: Money;
   readonly idempotencyKey: string;
@@ -92,6 +95,7 @@ export class Payment {
     return new Payment({
       paymentId: input.paymentId,
       merchantId: input.merchantId,
+      environment: input.environment,
       amount: input.amount,
       fee: input.fee,
       net,
@@ -135,6 +139,10 @@ export class Payment {
 
   get merchantId(): string {
     return this.props.merchantId;
+  }
+
+  get environment(): ApiKeyEnvironment {
+    return this.props.environment;
   }
 
   get amount(): Money {

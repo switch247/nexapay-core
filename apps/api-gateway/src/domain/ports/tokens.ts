@@ -20,6 +20,8 @@ export const OUTBOX_REPOSITORY = Symbol('OUTBOX_REPOSITORY');
 export const PAYMENT_EVENT_PUBLISHER = Symbol('PAYMENT_EVENT_PUBLISHER');
 export const FEE_POLICY = Symbol('FEE_POLICY');
 export const CLOCK = Symbol('CLOCK');
+export const WORKER_WEBHOOK_CLIENT = Symbol('WORKER_WEBHOOK_CLIENT');
+export const SANDBOX_SIMULATOR = Symbol('SANDBOX_SIMULATOR');
 
 export interface Clock {
   now(): Date;

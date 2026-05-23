@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { createHash, randomUUID } from 'node:crypto';
 
 import {
+  type ApiKeyEnvironment,
   type ILedgerTransport,
   isRetryableLedgerError,
   type LedgerEntryInput,
@@ -22,6 +23,7 @@ import type {
   PaymentEventPublisher,
   PaymentRepository,
 } from '../../../domain/ports/payments';
+import type { PageRequest, PageResult } from '../../../domain/ports/pagination';
 import {
   CLOCK,
   FEE_POLICY,
@@ -41,6 +43,7 @@ const FEES_ACCOUNT = 'platform:fees';
 
 export interface CreatePaymentCommand {
   readonly merchantId: string;
+  readonly environment: ApiKeyEnvironment;
   readonly idempotencyKey: string;
   readonly amount: string;
   readonly currency: string;
@@ -72,6 +75,7 @@ export class CreatePaymentUseCase {
     const requestHash = hashPaymentRequest(command);
     const existing = await this.payments.findByIdempotencyKey(
       command.merchantId,
+      command.environment,
       command.idempotencyKey,
     );
 
@@ -87,6 +91,7 @@ export class CreatePaymentUseCase {
     const draft = Payment.createDraft({
       paymentId: randomUUID(),
       merchantId: command.merchantId,
+      environment: command.environment,
       amount,
       fee,
       idempotencyKey: command.idempotencyKey,
@@ -112,6 +117,7 @@ export class CreatePaymentUseCase {
         // same journal entry instead of charging the merchant twice.
         idempotencyKey: ledgerIdempotencyKey(
           command.merchantId,
+          command.environment,
           command.idempotencyKey,
         ),
         reference: `Payment ${draft.paymentId}`,
@@ -140,6 +146,7 @@ export class CreatePaymentUseCase {
       // ledger replay above already pointed both callers at one posting.
       const winner = await this.payments.findByIdempotencyKey(
         command.merchantId,
+        command.environment,
         command.idempotencyKey,
       );
 
@@ -208,6 +215,7 @@ export class CreatePaymentUseCase {
       payload: {
         paymentId: payment.paymentId,
         merchantId: payment.merchantId,
+        environment: payment.environment,
         amount: payment.amount.toMinorUnits(),
         currency: payment.currency,
         fee: payment.fee.toMinorUnits(),
@@ -251,8 +259,16 @@ export class GetPaymentUseCase {
     @Inject(PAYMENT_REPOSITORY) private readonly payments: PaymentRepository,
   ) {}
 
-  async execute(merchantId: string, paymentId: string): Promise<Payment> {
-    const payment = await this.payments.findById(merchantId, paymentId);
+  async execute(
+    merchantId: string,
+    paymentId: string,
+    environment: ApiKeyEnvironment,
+  ): Promise<Payment> {
+    const payment = await this.payments.findById(
+      merchantId,
+      paymentId,
+      environment,
+    );
 
     if (payment === null) {
       throw new NotFoundError('Payment not found');
@@ -270,19 +286,20 @@ export class ListPaymentsUseCase {
 
   async execute(
     merchantId: string,
-    limit?: number,
-  ): Promise<readonly Payment[]> {
-    const bounded = Math.min(Math.max(limit ?? 50, 1), 200);
-    return this.payments.listByMerchant(merchantId, bounded);
+    environment: ApiKeyEnvironment,
+    page: PageRequest,
+  ): Promise<PageResult<Payment>> {
+    return this.payments.listByMerchant(merchantId, environment, page);
   }
 }
 
 function ledgerIdempotencyKey(
   merchantId: string,
+  environment: ApiKeyEnvironment,
   idempotencyKey: string,
 ): string {
   const digest = createHash('sha256')
-    .update(`${merchantId}:${idempotencyKey}`, 'utf8')
+    .update(`${merchantId}:${environment}:${idempotencyKey}`, 'utf8')
     .digest('hex')
     .slice(0, 48);
 
