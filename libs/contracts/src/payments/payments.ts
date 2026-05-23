@@ -1,3 +1,5 @@
+import type { ApiKeyEnvironment } from '../identity/identity';
+
 /**
  * Payment lifecycle shared with event consumers (workers, webhook dispatcher).
  *
@@ -28,6 +30,11 @@ export interface PaymentSucceededPayload {
   readonly net: string;
   readonly ledgerTransactionId: string;
   readonly createdAt: string;
+  /**
+   * `TEST` for sandbox charges, `LIVE` otherwise. Optional on the wire so
+   * events produced before M11 (which are all live) remain consumable.
+   */
+  readonly environment?: ApiKeyEnvironment;
 }
 
 /**
