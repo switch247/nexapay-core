@@ -13,6 +13,7 @@ export const WEBHOOK_DELIVERY_REPOSITORY = Symbol(
 );
 export const WEBHOOK_SENDER = Symbol('WEBHOOK_SENDER');
 export const NOTIFICATION_SENDER = Symbol('NOTIFICATION_SENDER');
+export const RECONCILIATION_REPOSITORY = Symbol('RECONCILIATION_REPOSITORY');
 export const CLOCK = Symbol('CLOCK');
 
 export interface Clock {
