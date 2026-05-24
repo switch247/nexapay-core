@@ -99,6 +99,20 @@ export const envSchema = z.object({
   /** Ledger account credited when a settlement leaves the payable balance. */
   SETTLEMENT_LEDGER_ACCOUNT: z.string().min(1).default('platform:bank'),
 
+  // --- Reconciliation ------------------------------------------------------
+  /** When enabled, the worker periodically compares ledger vs bank balances. */
+  RECONCILIATION_ENABLED: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
+  /** How often the reconciliation scheduler runs (ms). */
+  RECONCILIATION_INTERVAL_MS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .max(3_600_000)
+    .default(60_000),
+
   // --- Merchant webhooks ---------------------------------------------------
   /** Master key for deriving per-endpoint signing secrets (never sent to merchants). */
   WEBHOOK_SIGNING_SECRET: z
