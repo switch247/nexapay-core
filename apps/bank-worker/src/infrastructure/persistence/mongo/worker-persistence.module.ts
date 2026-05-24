@@ -4,6 +4,7 @@ import { MongooseModule } from '@nestjs/mongoose';
 import {
   PAYOUT_ACCOUNT_REPOSITORY,
   PROCESSED_EVENT_REPOSITORY,
+  RECONCILIATION_REPOSITORY,
   SETTLEMENT_REPOSITORY,
   WEBHOOK_DELIVERY_REPOSITORY,
   WEBHOOK_ENDPOINT_REPOSITORY,
@@ -11,6 +12,7 @@ import {
 import { MongoModule } from './mongo.module';
 import { MongoPayoutAccountRepository } from './repositories/mongo-payout-account.repository';
 import { MongoProcessedEventRepository } from './repositories/mongo-processed-event.repository';
+import { MongoReconciliationRepository } from './repositories/reconciliation/mongo-reconciliation.repository';
 import { MongoSettlementRepository } from './repositories/mongo-settlement.repository';
 import { MongoWebhookDeliveryRepository } from './repositories/mongo-webhook-delivery.repository';
 import { MongoWebhookEndpointRepository } from './repositories/mongo-webhook-endpoint.repository';
@@ -22,6 +24,10 @@ import {
   ProcessedEventRecord,
   ProcessedEventSchema,
 } from './schemas/processed-event.schema';
+import {
+  ReconciliationRunRecord,
+  ReconciliationRunSchema,
+} from './schemas/reconciliation-run.schema';
 import {
   SettlementRecord,
   SettlementSchema,
@@ -44,12 +50,14 @@ import {
       { name: ProcessedEventRecord.name, schema: ProcessedEventSchema },
       { name: WebhookEndpointRecord.name, schema: WebhookEndpointSchema },
       { name: WebhookDeliveryRecord.name, schema: WebhookDeliverySchema },
+      { name: ReconciliationRunRecord.name, schema: ReconciliationRunSchema },
     ]),
   ],
   providers: [
     MongoSettlementRepository,
     MongoPayoutAccountRepository,
     MongoProcessedEventRepository,
+    MongoReconciliationRepository,
     MongoWebhookEndpointRepository,
     MongoWebhookDeliveryRepository,
     { provide: SETTLEMENT_REPOSITORY, useExisting: MongoSettlementRepository },
@@ -69,6 +77,10 @@ import {
       provide: WEBHOOK_DELIVERY_REPOSITORY,
       useExisting: MongoWebhookDeliveryRepository,
     },
+    {
+      provide: RECONCILIATION_REPOSITORY,
+      useExisting: MongoReconciliationRepository,
+    },
   ],
   exports: [
     MongooseModule,
@@ -77,6 +89,7 @@ import {
     PROCESSED_EVENT_REPOSITORY,
     WEBHOOK_ENDPOINT_REPOSITORY,
     WEBHOOK_DELIVERY_REPOSITORY,
+    RECONCILIATION_REPOSITORY,
   ],
 })
 export class WorkerPersistenceModule {}
