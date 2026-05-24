@@ -34,6 +34,7 @@ import { MessagingInfrastructureModule } from '../infrastructure/messaging/messa
 import { WorkerPersistenceModule } from '../infrastructure/persistence/mongo/worker-persistence.module';
 import { WebhookInfrastructureModule } from '../infrastructure/webhooks/webhook-infrastructure.module';
 import { PaymentEventConsumerService } from './services/payment-event-consumer.service';
+import { ReconciliationScheduler } from './services/reconciliation/reconciliation-scheduler.service';
 import { WebhookDispatcher } from './services/webhook-dispatcher.service';
 import {
   GetBankAccountUseCase,
@@ -47,6 +48,7 @@ import {
   ProcessPaymentEventUseCase,
   RegisterPayoutAccountUseCase,
 } from './use-cases/settlement.use-cases';
+import { ReconcileSettlementsUseCase } from './use-cases/reconciliation/reconcile-settlements.use-case';
 import {
   DeleteWebhookUseCase,
   ListWebhookDeliveriesUseCase,
@@ -176,6 +178,8 @@ import {
         }),
     },
     PaymentEventConsumerService,
+    ReconcileSettlementsUseCase,
+    ReconciliationScheduler,
   ],
   exports: [
     GetBankAccountUseCase,
@@ -193,6 +197,7 @@ import {
     ListWebhookDeliveriesUseCase,
     ReplayWebhookDeliveryUseCase,
     PaymentEventConsumerService,
+    ReconcileSettlementsUseCase,
   ],
 })
 export class ApplicationModule {}
