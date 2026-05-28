@@ -17,6 +17,7 @@ junit.xml
 .env
 .env.*
 !.env.example
+!.env.docker.example
 *.pem
 *.key
 *.p12

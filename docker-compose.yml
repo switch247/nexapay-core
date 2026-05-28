@@ -1,0 +1,350 @@
+# ---------------------------------------------------------------------------
+# NexaPay Core — full platform stack (M14)
+#
+# `docker compose up` builds and runs every service with the local
+# infrastructure (MongoDB, Redis, MySQL, Kafka) plus the four applications
+# behind an nginx reverse proxy.
+#
+# Services communicate over the `nexapay` network using Docker service names
+# as hostnames. Copy `.env.docker.example` to `.env` and adjust secrets before
+# starting.
+# ---------------------------------------------------------------------------
+
+services:
+  # ---------------------------------------------------------------------------
+  # Infrastructure
+  # ---------------------------------------------------------------------------
+
+  mongo:
+    image: mongo:7
+    container_name: nexapay-mongo
+    restart: unless-stopped
+    command: ['--wiredTigerCacheSizeGB', '0.25']
+    healthcheck:
+      test: ['CMD', 'mongosh', '--quiet', '--eval', "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks:
+      - nexapay
+    volumes:
+      - nexapay_mongo_data:/data/db
+
+  redis:
+    image: redis:7-alpine
+    container_name: nexapay-redis
+    restart: unless-stopped
+    command: ['redis-server', '--appendonly', 'no', '--maxmemory', '128mb', '--maxmemory-policy', 'allkeys-lru']
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks:
+      - nexapay
+    volumes:
+      - nexapay_redis_data:/data
+
+  mysql:
+    image: mysql:8.0
+    container_name: nexapay-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-nexapay_ledger}
+      MYSQL_USER: ${MYSQL_USER:-nexapay}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-nexapay}
+    command:
+      [
+        '--character-set-server=utf8mb4',
+        '--collation-server=utf8mb4_0900_ai_ci',
+        '--innodb-flush-log-at-trx-commit=1',
+        '--max-connections=200',
+      ]
+    healthcheck:
+      test: ['CMD', 'mysqladmin', 'ping', '-h', '127.0.0.1', '-u${MYSQL_USER:-nexapay}', '-p${MYSQL_PASSWORD:-nexapay}']
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    networks:
+      - nexapay
+    volumes:
+      - nexapay_mysql_data:/var/lib/mysql
+
+  kafka:
+    image: bitnami/kafka:3.9
+    container_name: nexapay-kafka
+    restart: unless-stopped
+    environment:
+      KAFKA_CFG_NODE_ID: 0
+      KAFKA_CFG_PROCESS_ROLES: controller,broker
+      KAFKA_CFG_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_CFG_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CFG_CONTROLLER_QUORUM_VOTERS: 0@kafka:9093
+      KAFKA_CFG_LISTENERS_ADVERTISED: PLAINTEXT://kafka:9092
+      KAFKA_AUTO_CREATE_TOPICS: 'true'
+      KAFKA_CFG_NUM_PARTITIONS: 1
+    healthcheck:
+      test: ['CMD', 'bash', '-c', 'nc -z kafka 9092']
+      interval: 10s
+      timeout: 5s
+      retries: 20
+    networks:
+      - nexapay
+    volumes:
+      - nexapay_kafka_data:/bitnami/kafka
+
+  # Optional Kafka UI for development inspection.
+  kafka-ui:
+    image: provectuslabs/kafka-ui:latest
+    container_name: nexapay-kafka-ui
+    restart: unless-stopped
+    environment:
+      KAFKA_CLUSTERS_0_NAME: local
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:9092
+    ports:
+      - '8080:8080'
+    depends_on:
+      kafka:
+        condition: service_healthy
+    networks:
+      - nexapay
+
+  # ---------------------------------------------------------------------------
+  # Reverse proxy
+  # ---------------------------------------------------------------------------
+
+  nginx:
+    image: nginx:alpine
+    container_name: nexapay-nginx
+    restart: unless-stopped
+    ports:
+      - '80:80'
+    volumes:
+      - ./deploy/nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      api-gateway:
+        condition: service_healthy
+    networks:
+      - nexapay
+
+  # ---------------------------------------------------------------------------
+  # Applications
+  # ---------------------------------------------------------------------------
+
+  api-gateway:
+    build:
+      context: ..
+      dockerfile: apps/api-gateway/Dockerfile
+    container_name: nexapay-api-gateway
+    restart: unless-stopped
+    depends_on:
+      mongo:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      mysql:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      SERVICE_NAME: api-gateway
+      PORT: 3000
+      LOG_LEVEL: info
+      TRANSPORT_MODE: grpc
+      LEDGER_GRPC_URL: ledger-service:50051
+      LEDGER_GRPC_PORT: 50051
+      LEDGER_HTTP_URL: http://ledger-service:3001
+      LEDGER_TIMEOUT_MS: 5000
+      MONGO_URI: mongodb://mongo:27017/nexapay
+      REDIS_URL: redis://redis:6379/1
+      MYSQL_HOST: mysql
+      MYSQL_PORT: 3306
+      MYSQL_USER: ${MYSQL_USER:-nexapay}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-nexapay}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-nexapay_payments_test}
+      MYSQL_AUTO_CREATE_DATABASE: 'true'
+      LEDGER_AUTO_MIGRATE: 'true'
+      KAFKA_ENABLED: 'true'
+      KAFKA_BROKERS: kafka:9092
+      KAFKA_CLIENT_ID: nexapay-api-gateway
+      KAFKA_PAYMENT_TOPIC: nexapay.payments.v1
+      OUTBOX_RELAY_ENABLED: 'true'
+      OUTBOX_RELAY_INTERVAL_MS: 5000
+      OUTBOX_RELAY_BATCH_SIZE: 50
+      PAYMENT_FEE_BPS: 290
+      PAYMENT_FEE_FIXED_MINOR: 30
+      CORS_ORIGINS: 'http://localhost,http://localhost:80'
+      TRUST_PROXY: 'true'
+      BODY_LIMIT: 128kb
+      RATE_LIMIT_DEFAULT_POINTS: 300
+      RATE_LIMIT_DEFAULT_WINDOW_SECONDS: 60
+      RATE_LIMIT_AUTH_POINTS: 15
+      RATE_LIMIT_AUTH_WINDOW_SECONDS: 60
+      RATE_LIMIT_MACHINE_POINTS: 300
+      RATE_LIMIT_MACHINE_WINDOW_SECONDS: 60
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-change-me-in-production}
+      JWT_ACCESS_TTL_SECONDS: 900
+      JWT_ISSUER: nexapay
+      JWT_AUDIENCE: nexapay-api
+      API_KEY_HMAC_SECRET: ${API_KEY_HMAC_SECRET:-change-me-in-production}
+      TOTP_ENCRYPTION_KEY: ${TOTP_ENCRYPTION_KEY:-0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef}
+      TOTP_ISSUER: NexaPay
+      PII_ENCRYPTION_KEY: ${PII_ENCRYPTION_KEY:-fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210}
+      PII_INDEX_SECRET: ${PII_INDEX_SECRET:-change-me-in-production}
+      WORKER_HTTP_URL: http://bank-worker:3002
+      WORKER_TIMEOUT_MS: 5000
+    ports:
+      - '3000:3000'
+    networks:
+      - nexapay
+    healthcheck:
+      test: ['CMD', 'wget', '--no-verbose', '--tries=1', '--spider', 'http://localhost:3000/health']
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start-period: 15s
+
+  ledger-service:
+    build:
+      context: ..
+      dockerfile: apps/ledger-service/Dockerfile
+    container_name: nexapay-ledger-service
+    restart: unless-stopped
+    depends_on:
+      mongo:
+        condition: service_healthy
+      mysql:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      SERVICE_NAME: ledger-service
+      PORT: 3001
+      LOG_LEVEL: info
+      TRANSPORT_MODE: grpc
+      LEDGER_GRPC_URL: 0.0.0.0:50051
+      LEDGER_GRPC_PORT: 50051
+      LEDGER_HTTP_URL: http://0.0.0.0:3001
+      LEDGER_TIMEOUT_MS: 5000
+      MONGO_URI: mongodb://mongo:27017/nexapay
+      REDIS_URL: redis://redis:6379/2
+      MYSQL_HOST: mysql
+      MYSQL_PORT: 3306
+      MYSQL_USER: ${MYSQL_USER:-nexapay}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-nexapay}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-nexapay_ledger}
+      MYSQL_AUTO_CREATE_DATABASE: 'true'
+      LEDGER_AUTO_MIGRATE: 'true'
+      LEDGER_MAX_ENTRIES_PER_TRANSACTION: 100
+    ports:
+      - '3001:3001'
+      - '50051:50051'
+    networks:
+      - nexapay
+    healthcheck:
+      test: ['CMD', 'wget', '--no-verbose', '--tries=1', '--spider', 'http://localhost:3001/health']
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start-period: 15s
+
+  bank-worker:
+    build:
+      context: ..
+      dockerfile: apps/bank-worker/Dockerfile
+    container_name: nexapay-bank-worker
+    restart: unless-stopped
+    depends_on:
+      mongo:
+        condition: service_healthy
+      mysql:
+        condition: service_healthy
+      mock-bank-soap:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      SERVICE_NAME: bank-worker
+      PORT: 3002
+      LOG_LEVEL: info
+      MONGO_URI: mongodb://mongo:27017/nexapay
+      MYSQL_HOST: mysql
+      MYSQL_PORT: 3306
+      MYSQL_USER: ${MYSQL_USER:-nexapay}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-nexapay}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-nexapay_payments_test}
+      MYSQL_AUTO_CREATE_DATABASE: 'true'
+      LEDGER_AUTO_MIGRATE: 'true'
+      LEDGER_HTTP_URL: http://ledger-service:3001
+      LEDGER_TIMEOUT_MS: 5000
+      KAFKA_ENABLED: 'true'
+      KAFKA_BROKERS: kafka:9092
+      KAFKA_CLIENT_ID: nexapay-bank-worker
+      KAFKA_CONSUMER_GROUP: nexapay-bank-worker
+      KAFKA_PAYMENT_TOPIC: nexapay.payments.v1
+      KAFKA_DLQ_TOPIC: nexapay.payments.v1.dlq
+      SETTLEMENT_BANK_ACCOUNT: 1000000001
+      SETTLEMENT_LEDGER_ACCOUNT: platform:bank
+      WEBHOOK_SIGNING_SECRET: ${WEBHOOK_SIGNING_SECRET:-change-me-in-production}
+      WEBHOOK_TIMEOUT_MS: 5000
+      WEBHOOK_MAX_ATTEMPTS: 5
+      WEBHOOK_BASE_BACKOFF_MS: 1000
+      WEBHOOK_MAX_BACKOFF_MS: 60000
+      WEBHOOK_DISPATCH_INTERVAL_MS: 1000
+      WEBHOOK_DISPATCH_ENABLED: 'true'
+      WEBHOOK_DISPATCH_BATCH_SIZE: 50
+      BANK_SOAP_URL: http://mock-bank-soap:4011/bank/soap
+      BANK_SOAP_PORT: 4011
+      BANK_SOAP_TIMEOUT_MS: 5000
+      RECONCILIATION_ENABLED: 'true'
+      RECONCILIATION_INTERVAL_MS: 60000
+    ports:
+      - '3002:3002'
+    networks:
+      - nexapay
+    healthcheck:
+      test: ['CMD', 'wget', '--no-verbose', '--tries=1', '--spider', 'http://localhost:3002/health']
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start-period: 15s
+
+  mock-bank-soap:
+    build:
+      context: ..
+      dockerfile: apps/mock-bank-soap/Dockerfile
+    container_name: nexapay-mock-bank-soap
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      SERVICE_NAME: mock-bank-soap
+      PORT: 4010
+      LOG_LEVEL: info
+      BANK_SOAP_PORT: 4011
+      BANK_SOAP_URL: http://0.0.0.0:4011/bank/soap
+      BANK_SOAP_TIMEOUT_MS: 5000
+    ports:
+      - '4010:4010'
+      - '4011:4011'
+    networks:
+      - nexapay
+    healthcheck:
+      test: ['CMD', 'wget', '--no-verbose', '--tries=1', '--spider', 'http://localhost:4010/health']
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start-period: 15s
+
+# ---------------------------------------------------------------------------
+# Networks and volumes
+# ---------------------------------------------------------------------------
+
+networks:
+  nexapay:
+    driver: bridge
+
+volumes:
+  nexapay_mongo_data:
+  nexapay_redis_data:
+  nexapay_mysql_data:
+  nexapay_kafka_data:
