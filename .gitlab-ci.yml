@@ -1,0 +1,148 @@
+# ---------------------------------------------------------------------------
+# NexaPay Core — GitLab CI/CD (M15)
+#
+# Mirrors the GitHub Actions pipeline:
+#   lint-and-test  -> typecheck, lint, unit tests
+#   e2e            -> e2e tests against Docker infrastructure
+#   build-images   -> build all four container images (tags only)
+#   security       -> dependency audit, secret scanning, SAST, license check
+#
+# Variables (configure in GitLab CI/CD settings):
+#   DOCKER_REGISTRY, DOCKER_REGISTRY_USER, DOCKER_REGISTRY_PASSWORD
+#   SAST_DISABLED, SECRET_DETECTION_DISABLED, DEPENDENCY_SCANNING_DISABLED
+#   LICENSE_MANAGEMENT_DISABLED
+# ---------------------------------------------------------------------------
+
+stages:
+  - lint-and-test
+  - e2e
+  - build-images
+  - security
+
+variables:
+  BUN_VERSION: "1.4.2"
+  REGISTRY: $CI_REGISTRY
+  IMAGE_NAME: $CI_PROJECT_PATH
+  DOCKER_TLS_CERTDIR: "/certs"
+
+.default-job: &default-job
+  image: oven/bun:${BUN_VERSION}
+  services:
+    - name: mongo:7
+      alias: mongo
+    - name: redis:7-alpine
+      alias: redis
+    - name: mysql:8.0
+      alias: mysql
+      variables:
+        MYSQL_ROOT_PASSWORD: "root"
+        MYSQL_DATABASE: "nexapay_payments_test"
+        MYSQL_USER: "nexapay"
+        MYSQL_PASSWORD: "nexapay"
+  before_script:
+    - bun install --frozen-lockfile
+
+lint-and-test:
+  <<: *default-job
+  stage: lint-and-test
+  script:
+    - bun run typecheck
+    - bun run lint
+    - bun run test
+  artifacts:
+    name: "coverage-${CI_JOB_NAME}"
+    paths:
+      - coverage/
+    expire_in: 7 days
+    when: always
+
+e2e:
+  <<: *default-job
+  stage: e2e
+  needs:
+    - lint-and-test
+  script:
+    - bun run build
+    - |
+      MONGO_URI=mongodb://127.0.0.1:27017/nexapay_test \
+      REDIS_URL=redis://127.0.0.1:6379/1 \
+      MYSQL_HOST=127.0.0.1 \
+      MYSQL_PORT=3306 \
+      MYSQL_USER=root \
+      MYSQL_PASSWORD=root \
+      MYSQL_DATABASE=nexapay_payments_test \
+      MYSQL_AUTO_CREATE_DATABASE=true \
+      LEDGER_AUTO_MIGRATE=true \
+      KAFKA_ENABLED=false \
+      bun run test:e2e
+  artifacts:
+    name: "e2e-results-${CI_JOB_NAME}"
+    paths:
+      - junit.xml
+    expire_in: 7 days
+    when: always
+
+build-images:
+  stage: build-images
+  image: docker:stable
+  services:
+    - name: docker:dind
+      alias: docker
+  needs:
+    - lint-and-test
+  only:
+    - tags
+    - main
+  before_script:
+    - docker login -u "$DOCKER_REGISTRY_USER" -p "$DOCKER_REGISTRY_PASSWORD" "$REGISTRY"
+  script:
+    - TAG="${CI_COMMIT_TAG:-sha-${CI_COMMIT_SHA:0:8}}"
+    - |
+      docker build -t "$REGISTRY/$IMAGE_NAME/api-gateway:$TAG" \
+        -t "$REGISTRY/$IMAGE_NAME/api-gateway:latest" \
+        -f apps/api-gateway/Dockerfile .
+    - |
+      docker build -t "$REGISTRY/$IMAGE_NAME/ledger-service:$TAG" \
+        -t "$REGISTRY/$IMAGE_NAME/ledger-service:latest" \
+        -f apps/ledger-service/Dockerfile .
+    - |
+      docker build -t "$REGISTRY/$IMAGE_NAME/bank-worker:$TAG" \
+        -t "$REGISTRY/$IMAGE_NAME/bank-worker:latest" \
+        -f apps/bank-worker/Dockerfile .
+    - |
+      docker build -t "$REGISTRY/$IMAGE_NAME/mock-bank-soap:$TAG" \
+        -t "$REGISTRY/$IMAGE_NAME/mock-bank-soap:latest" \
+        -f apps/mock-bank-soap/Dockerfile .
+    - |
+      if [ -n "$CI_COMMIT_TAG" ]; then
+        docker push "$REGISTRY/$IMAGE_NAME/api-gateway:$TAG"
+        docker push "$REGISTRY/$IMAGE_NAME/api-gateway:latest"
+        docker push "$REGISTRY/$IMAGE_NAME/ledger-service:$TAG"
+        docker push "$REGISTRY/$IMAGE_NAME/ledger-service:latest"
+        docker push "$REGISTRY/$IMAGE_NAME/bank-worker:$TAG"
+        docker push "$REGISTRY/$IMAGE_NAME/bank-worker:latest"
+        docker push "$REGISTRY/$IMAGE_NAME/mock-bank-soap:$TAG"
+        docker push "$REGISTRY/$IMAGE_NAME/mock-bank-soap:latest"
+      fi
+
+include:
+  - template: Dependency-Scanning.gitlab-ci.yml
+  - template: Secret-Detection.gitlab-ci.yml
+  - template: SAST.gitlab-ci.yml
+  - template: License-Management.gitlab-ci.yml
+
+dependency_scan:
+  rules:
+    - if: $DEPENDENCY_SCANNING_DISABLED != "true"
+
+secret_detection:
+  rules:
+    - if: $SECRET_DETECTION_DISABLED != "true"
+
+sast:
+  rules:
+    - if: $SAST_DISABLED != "true"
+
+license_management:
+  rules:
+    - if: $LICENSE_MANAGEMENT_DISABLED != "true"
