@@ -6,9 +6,10 @@ path from merchant onboarding and API-key management through idempotent
 payment intake, platform pricing, double-entry accounting, and settlement
 through a legacy **SOAP/XML bank** interface.
 
-The codebase is a strict TypeScript NestJS monorepo organised in Clean/
-Hexagonal layers. Money is always exact, every mutation is tenant-scoped and
-retry-safe, and the legacy bank is isolated behind a provider-neutral port.
+The codebase is a strict TypeScript NestJS monorepo organised in Clean/Hexagonal
+layers. Money is always exact (integer minor units), every mutation is
+tenant-scoped and retry-safe, and the legacy bank is isolated behind a
+provider-neutral port.
 
 > **Simulation only.** There is no live banking connection and no real money
 > movement. The "bank" is a local SOAP simulator with deterministic chaos
@@ -39,37 +40,23 @@ retry-safe, and the legacy bank is isolated behind a provider-neutral port.
 - **Transactional outbox** — payment events are appended to MongoDB and
   published to Kafka when `KAFKA_ENABLED=true`; without a broker a no-op
   publisher keeps the flow complete.
+- **Settlement** — worker consumes `payment.succeeded`, posts ledger first
+  (`merchant:payable` → `platform:bank`), then pays the merchant through the
+  bank adapter. One durable settlement per payment.
+- **Webhooks** — per-merchant endpoints with derived HMAC secrets, secret
+  rotation, leased retry/backoff with exponential backoff, dead-letter after
+  N attempts, and operator replay.
+- **Reconciliation** — scheduled job comparing ledger bank account balances
+  against bank snapshots; records matched/drifted runs with deltas.
+- **Observability** — structured JSON logging with secret redaction,
+  distributed tracing (trace/span IDs propagated via headers), Prometheus
+  metrics (`/metrics`), and readiness checks (`/health`).
 - **Edge hardening** — Helmet, CORS allow-list, body limits, per-route rate
   limits, validated environment configuration and unversioned health probes.
 
 ## Architecture
 
-```
-                       ┌──────────────────────┐
-   merchant / client ─▶│      api-gateway     │──▶ MongoDB  (merchants, keys,
-                       │  auth · keys · pay   │              payments, outbox)
-                       └──────────┬───────────┘
-                                  │ REST or gRPC
-                       ┌──────────▼───────────┐
-                       │    ledger-service    │──▶ MySQL (double-entry ledger)
-                       │ accounts · journals  │
-                       └──────────────────────┘
-
-                       ┌──────────────────────┐
-   internal caller ───▶│     bank-worker      │
-                       │  neutral bank port   │
-                       └──────────┬───────────┘
-                                  │ SOAP / XML
-                       ┌──────────▼───────────┐
-                       │    mock-bank-soap    │
-                       │ accounts · chaos     │
-                       └──────────────────────┘
-```
-
-Redis backs sessions and rate limiting in the gateway. Kafka is an optional
-producer target for payment events; the outbox row is the source of truth.
-
-Each application follows the same layering:
+Each application follows Clean/Hexagonal layering:
 
 ```
 domain/          entities, value objects, ports (no framework imports)
@@ -78,23 +65,30 @@ infrastructure/  adapters: Mongo, MySQL, Redis, Kafka, SOAP, gRPC
 presentation/    HTTP controllers, DTOs and exception filters
 ```
 
+Services communicate over a provider-neutral port (`ILedgerTransport`,
+`IBankGateway`, `PaymentEventPublisher`, etc.) so adapters can be swapped
+without touching application logic.
+
+See `docs/architecture.md` for the full architecture, component diagram, data
+flows, security model, and observability guide.
+
 ## Services
 
 | Service | Default ports | Responsibility |
 |---|---|---|
-| `api-gateway` | `3000` | Edge API: auth, 2FA, API keys, merchants, payments |
+| `api-gateway` | `3000` | Edge API: auth, 2FA, API keys, merchants, payments, outbox relay |
 | `ledger-service` | `3001` HTTP · `50051` gRPC | Double-entry ledger and balances |
-| `bank-worker` | `3002` | Provider-neutral bank surface over the SOAP adapter |
+| `bank-worker` | `3002` | Settlement, webhooks, reconciliation, bank surface over SOAP adapter |
 | `mock-bank-soap` | `4010` health/control · `4011` SOAP | Legacy bank simulator with chaos |
 
-Health is always available unversioned at `GET /health`; business routes live
-under `/api/v1`.
+Health is always available unversioned at `GET /health`; metrics at
+`GET /metrics`; business routes live under `/api/v1`.
 
 ## Stack
 
 TypeScript (strict) · NestJS 10 · Bun · MySQL 8 (InnoDB) · MongoDB 7 ·
 Redis 7 · Kafka · gRPC + REST · `soap` · Zod · Jest + Supertest ·
-Docker Compose (local infrastructure).
+Docker Compose (local infrastructure) · Helm + Terraform (deployment).
 
 ## Requirements
 
@@ -102,7 +96,7 @@ Docker Compose (local infrastructure).
 - Node.js 20+ (Jest and tooling)
 - Docker Desktop for the local MongoDB, Redis and MySQL containers
 
-## Quick start
+## Quick start (local development)
 
 ```bash
 # 1. Install dependencies
@@ -134,6 +128,45 @@ bun run start:dev:gateway   # gateway:   http://localhost:3000/health
 The e2e suites expect the Docker infrastructure to be running. They create
 their own test databases and never touch development data.
 
+## Running on Kubernetes with Helm
+
+NexaPay Core includes Helm charts for all four services plus an umbrella chart,
+and Terraform for the underlying infrastructure. See
+`docs/architecture.md` for the deployment topology and
+`KUBERNETES.md` for a step-by-step guide to deploying and testing on a local
+Kubernetes cluster (Kind/minikube) with observability (Prometheus + Grafana).
+
+Quick start:
+
+```bash
+# 1. Provision infrastructure (Terraform, AWS reference)
+cd deploy/terraform
+cp terraform.tfvars.example terraform.tfvars
+# edit terraform.tfvars with your values
+terraform init
+terraform apply
+
+# 2. Deploy with Helm (umbrella chart)
+cd ..
+helm dep build deploy/helm/nexapay
+helm install nexapay deploy/helm/nexapay \
+  --set global.namespace=nexapay \
+  --set api-gateway.secret.existingSecret=nexapay-secrets \
+  --set ledger-service.secret.existingSecret=nexapay-secrets \
+  --set bank-worker.secret.existingSecret=nexapay-secrets
+
+# 3. Check rollout
+kubectl -n nexapay rollout status deployment/nexapay-api-gateway
+kubectl -n nexapay rollout status deployment/nexapay-ledger-service
+kubectl -n nexapay rollout status deployment/nexapay-bank-worker
+kubectl -n nexapay rollout status deployment/nexapay-mock-bank-soap
+
+# 4. Port-forward and test
+kubectl -n nexapay port-forward svc/nexapay-api-gateway 3000:3000
+curl http://localhost:3000/health
+curl http://localhost:3000/metrics
+```
+
 ## Configuration
 
 All configuration is validated at boot by the shared Zod schema in
@@ -157,11 +190,19 @@ instead of failing at request time. `.env.example` documents every key.
 | `BANK_SOAP_PORT` | `4011` | Simulator SOAP listener |
 | `BANK_SOAP_TIMEOUT_MS` | `5000` | Per-call bank deadline |
 | `RATE_LIMIT_*` | see `.env.example` | Edge rate-limit budgets |
+| `RECONCILIATION_ENABLED` | `false` | Enable scheduled ledger-vs-bank reconciliation |
+| `RECONCILIATION_INTERVAL_MS` | `60000` | Reconciliation timer interval |
+| `OUTBOX_RELAY_ENABLED` | `true` | Retry pending outbox events |
+| `OUTBOX_RELAY_INTERVAL_MS` | `5000` | Outbox relay timer interval |
+| `OUTBOX_RELAY_BATCH_SIZE` | `50` | Outbox relay batch size |
+| `WEBHOOK_SIGNING_SECRET` | dev default | Master key for webhook signing (prod: replace) |
+| `WEBHOOK_DISPATCH_ENABLED` | `true` | Enable background webhook dispatcher |
+| `WEBHOOK_DISPATCH_INTERVAL_MS` | `1000` | Webhook dispatch interval |
 
 Secrets (`JWT_ACCESS_SECRET`, `API_KEY_HMAC_SECRET`, `TOTP_ENCRYPTION_KEY`,
-`PII_ENCRYPTION_KEY`, `PII_INDEX_SECRET`) have development defaults only so
-the sandbox boots; production mode refuses to start while any default is in
-use.
+`PII_ENCRYPTION_KEY`, `PII_INDEX_SECRET`, `WEBHOOK_SIGNING_SECRET`) have
+development defaults only so the sandbox boots; production mode refuses to
+start while any default is in use.
 
 ## API overview
 
@@ -219,6 +260,24 @@ The same operations are exposed over gRPC when `TRANSPORT_MODE=grpc`.
 | `POST` | `/api/v1/bank/transfers` | Idempotent by `transferId` |
 | `GET` | `/api/v1/bank/transfers/:transferId` | Transfer status |
 
+### Reconciliation — internal (admin)
+
+| Method | Path | Notes |
+|---|---|---|
+| `POST` | `/api/v1/admin/reconciliation/run` | Run ledger vs bank reconciliation |
+
+### Webhooks — internal
+
+| Method | Path | Notes |
+|---|---|---|
+| `POST` | `/api/v1/worker/webhooks` | Register endpoint (returns secret once) |
+| `GET` | `/api/v1/worker/webhooks` | List endpoints for merchant |
+| `DELETE` | `/api/v1/worker/webhooks/:merchantId/:webhookId` | Delete endpoint |
+| `POST` | `/api/v1/worker/webhooks/:merchantId/:webhookId/rotate-secret` | Rotate signing secret |
+| `GET` | `/api/v1/worker/webhook-deliveries` | List deliveries for merchant |
+| `POST` | `/api/v1/worker/webhook-deliveries/:merchantId/:deliveryId/replay` | Replay a delivery |
+| `POST` | `/api/v1/worker/payment-events` | Ingest/replay a payment event |
+
 ### Mock bank — control plane
 
 | Method | Path | Notes |
@@ -251,6 +310,7 @@ itself exposes `GetAccount`, `SubmitTransfer` and `GetTransferStatus` on
   queried with the merchant id; cross-tenant reads return `404`.
 - **Durable events.** The outbox row is written after the payment is
   committed. A broker failure leaves it pending without failing the charge.
+  The outbox relay retries pending rows in order, ack-before-mark.
 
 ## Testing
 
@@ -279,21 +339,30 @@ failures.
 ## Repository layout
 
 ```
-apps/api-gateway        edge API, identity, API keys, payments
+apps/api-gateway        edge API, identity, API keys, payments, outbox relay
 apps/ledger-service     double-entry ledger (MySQL), REST + gRPC
-apps/bank-worker        SOAP adapter and internal bank surface
+apps/bank-worker        settlement, webhooks, reconciliation, SOAP adapter
 apps/mock-bank-soap     legacy bank simulator and chaos control API
-libs/common             config, health, HTTP bootstrap, shared utilities
-libs/contracts          transport interfaces, proto, bank and event contracts
-docs/milestones         gate evidence for the delivered milestones
-scripts                 monorepo helpers
+libs/common             config, health, logging, tracing, metrics, HTTP bootstrap
+libs/contracts          transport interfaces, proto, bank/payment/settlement/webhook contracts
+deploy/helm/            Helm charts (4 services + umbrella)
+deploy/terraform/       Terraform: VPC, Mongo, MySQL, Redis, Kafka, secrets
+deploy/nginx/           NGINX reverse proxy config
+docs/                   architecture, ADRs, threat model, runbooks, simulation boundary
+docs/milestones/        gate evidence for the delivered milestones
+scripts/                seed.sh, smoke-test.sh
 ```
 
 ## Documentation
 
-`docs/milestones/` records the scope, verification and design trade-offs of
-each delivered increment. `CONTRIBUTING.md` documents the commit convention,
-architecture rules and the local gate.
+- `docs/architecture.md` — full architecture, component diagram, data flows, security model, observability
+- `docs/architecture/adr/` — architecture decision records (hexagonal, minor-unit money, tenant isolation)
+- `docs/architecture/threat-model.md` — threat model and mitigations
+- `docs/operations/runbooks.md` — operational runbooks (health, dead-letter, reconciliation drift, etc.)
+- `docs/operations/simulation-boundary.md` — sandbox vs production boundary
+- `KUBERNETES.md` — deploying and testing on Kubernetes with Helm + observability
+- `docs/milestones/` — gate evidence for M1–M16
+- `CONTRIBUTING.md` — commit convention, architecture rules and the local gate
 
 ## Security notes
 
@@ -302,5 +371,8 @@ architecture rules and the local gate.
 - Refresh tokens rotate; reuse is detected and the session family is revoked.
 - API key secrets are returned once and stored as HMAC digests.
 - PII is encrypted at rest and indexed with a keyed blind index.
+- Webhook signatures use HMAC-SHA256 with constant-time verification.
 - The ledger, bank worker and simulator control surfaces are internal and
   must not be exposed to the public internet.
+- Production mode refuses to start while any secret still carries its
+  development default.
