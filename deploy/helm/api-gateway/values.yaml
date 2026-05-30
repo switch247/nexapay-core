@@ -1,0 +1,165 @@
+# ---------------------------------------------------------------------------
+# NexaPay Core — api-gateway Helm values (M16)
+#
+# Copy to values.production.yaml and override secrets before installing.
+# ---------------------------------------------------------------------------
+
+replicaCount: 2
+
+image:
+  repository: ghcr.io/nexapay/nexapay-core/api-gateway
+  pullPolicy: IfNotPresent
+  # Override with the release tag, e.g. "m15-ci-cd-gate" or "sha-abc1234"
+  tag: ""
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+serviceAccount:
+  create: true
+  automount: true
+  annotations: {}
+  name: ""
+
+podAnnotations: {}
+podLabels: {}
+
+podSecurityContext: {}
+  # fsGroup: 2000
+
+securityContext: {}
+  # capabilities:
+  #   drop:
+  #   - ALL
+  # runAsNonRoot: true
+  # runAsUser: 1000
+
+service:
+  type: ClusterIP
+  port: 3000
+  targetPort: 3000
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+    # kubernetes.io/ingress.class: nginx
+    # kubernetes.io/tls-acme: "true"
+  hosts:
+    - host: api.nexapay.example.test
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+  #  - secretName: api-gateway-tls
+  #    hosts:
+  #      - api.nexapay.example.test
+
+resources: {}
+  # We usually recommend not to specify default resources and to leave this as a
+  # conscious choice for the user. This also increases the chance the chart
+  # runs on environments with little resources, such as minikube. If you do
+  # want to specify resources, uncomment the following lines, adjust them as
+  # necessary, and remove the curly braces after 'resources:'.
+  # limits:
+  #   cpu: 500m
+  #   memory: 256Mi
+  # requests:
+  #   cpu: 100m
+  #   memory: 128Mi
+
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 10
+  targetCPUUtilizationPercentage: 70
+  targetMemoryUtilizationPercentage: 80
+
+networkPolicy:
+  enabled: true
+  # Allow ingress from the nginx ingress and internal monitoring.
+  allowFrom:
+    - namespaceSelector: {}
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: nginx-ingress
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: monitoring
+      podSelector: {}
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
+
+livenessProbe:
+  httpGet:
+    path: /health
+    port: http
+  initialDelaySeconds: 15
+  periodSeconds: 10
+  timeoutSeconds: 3
+  failureThreshold: 3
+
+readinessProbe:
+  httpGet:
+    path: /health
+    port: http
+  initialDelaySeconds: 5
+  periodSeconds: 10
+  timeoutSeconds: 3
+  failureThreshold: 3
+
+# Environment configuration (written to a ConfigMap). Secrets must NOT go here.
+env:
+  NODE_ENV: production
+  LOG_LEVEL: info
+  PORT: "3000"
+  SERVICE_NAME: api-gateway
+  TRANSPORT_MODE: grpc
+  LEDGER_GRPC_URL: ledger-service:50051
+  LEDGER_GRPC_PORT: "50051"
+  LEDGER_HTTP_URL: http://ledger-service:3001
+  LEDGER_TIMEOUT_MS: "5000"
+  MONGO_URI: mongodb://mongodb:27017/nexapay
+  REDIS_URL: redis://redis:6379/1
+  MYSQL_HOST: mysql
+  MYSQL_PORT: "3306"
+  MYSQL_DATABASE: nexapay_payments_test
+  MYSQL_AUTO_CREATE_DATABASE: "true"
+  LEDGER_AUTO_MIGRATE: "true"
+  KAFKA_ENABLED: "true"
+  KAFKA_BROKERS: kafka:9092
+  KAFKA_CLIENT_ID: nexapay-api-gateway
+  KAFKA_PAYMENT_TOPIC: nexapay.payments.v1
+  OUTBOX_RELAY_ENABLED: "true"
+  OUTBOX_RELAY_INTERVAL_MS: "5000"
+  OUTBOX_RELAY_BATCH_SIZE: "50"
+  PAYMENT_FEE_BPS: "290"
+  PAYMENT_FEE_FIXED_MINOR: "30"
+  CORS_ORIGINS: "https://portal.nexapay.example.test"
+  TRUST_PROXY: "true"
+  BODY_LIMIT: 128kb
+  WORKER_HTTP_URL: http://bank-worker:3002
+  WORKER_TIMEOUT_MS: "5000"
+
+# Existing secret that must be created out of band (never committed).
+# Populate with JWT_ACCESS_SECRET, API_KEY_HMAC_SECRET, TOTP_ENCRYPTION_KEY,
+# PII_ENCRYPTION_KEY, PII_INDEX_SECRET, WEBHOOK_SIGNING_SECRET, etc.
+secret:
+  enabled: true
+  existingSecret: ""
+  # If existingSecret is empty, a generic secret named <release>-api-gateway is
+  # created from .Values.secretValues below — for development only.
+  secretValues: {}
+    # JWT_ACCESS_SECRET: change-me-in-production
+    # API_KEY_HMAC_SECRET: change-me-in-production
+    # TOTP_ENCRYPTION_KEY: 64-hex-chars
+    # PII_ENCRYPTION_KEY: 64-hex-chars
+    # PII_INDEX_SECRET: change-me-in-production
+    # WEBHOOK_SIGNING_SECRET: change-me-in-production
+
+# Ingress-class deployment of an nginx controller is out of scope for this chart.
+nginx:
+  enabled: false

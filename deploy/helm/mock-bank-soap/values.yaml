@@ -1,0 +1,98 @@
+# ---------------------------------------------------------------------------
+# NexaPay Core — mock-bank-soap Helm values (M16)
+# ---------------------------------------------------------------------------
+
+replicaCount: 1
+
+image:
+  repository: ghcr.io/nexapay/nexapay-core/mock-bank-soap
+  pullPolicy: IfNotPresent
+  tag: ""
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+serviceAccount:
+  create: true
+  automount: true
+  annotations: {}
+  name: ""
+
+podAnnotations: {}
+podLabels: {}
+
+podSecurityContext: {}
+securityContext: {}
+
+service:
+  type: ClusterIP
+  port: 4010
+  targetPort: 4010
+  soapPort: 4011
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  hosts:
+    - host: bank.nexapay.example.test
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+
+resources: {}
+autoscaling:
+  enabled: false
+  minReplicas: 1
+  maxReplicas: 1
+  targetCPUUtilizationPercentage: 70
+  targetMemoryUtilizationPercentage: 80
+
+networkPolicy:
+  enabled: true
+  allowFrom:
+    - namespaceSelector: {}
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: bank-worker
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
+
+livenessProbe:
+  httpGet:
+    path: /health
+    port: http
+  initialDelaySeconds: 15
+  periodSeconds: 10
+  timeoutSeconds: 3
+  failureThreshold: 3
+
+readinessProbe:
+  httpGet:
+    path: /health
+    port: http
+  initialDelaySeconds: 5
+  periodSeconds: 10
+  timeoutSeconds: 3
+  failureThreshold: 3
+
+env:
+  NODE_ENV: production
+  LOG_LEVEL: info
+  PORT: "4010"
+  SERVICE_NAME: mock-bank-soap
+  BANK_SOAP_PORT: "4011"
+  BANK_SOAP_URL: http://0.0.0.0:4011/bank/soap
+  BANK_SOAP_TIMEOUT_MS: "5000"
+
+secret:
+  enabled: false
+  existingSecret: ""
+  secretValues: {}
+
+nginx:
+  enabled: false

@@ -1,0 +1,26 @@
+apiVersion: v2
+name: nexapay
+description: NexaPay Core — full platform umbrella chart (M16)
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+keywords:
+  - nexapay
+  - payments
+  - platform
+maintainers:
+  - name: NexaPay Core
+    url: https://github.com/nexapay/nexapay-core
+dependencies:
+  - name: api-gateway
+    version: "0.1.0"
+    repository: "file://../api-gateway"
+  - name: ledger-service
+    version: "0.1.0"
+    repository: "file://../ledger-service"
+  - name: bank-worker
+    version: "0.1.0"
+    repository: "file://../bank-worker"
+  - name: mock-bank-soap
+    version: "0.1.0"
+    repository: "file://../mock-bank-soap"

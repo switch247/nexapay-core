@@ -1,0 +1,125 @@
+# ---------------------------------------------------------------------------
+# NexaPay Core — bank-worker Helm values (M16)
+# ---------------------------------------------------------------------------
+
+replicaCount: 2
+
+image:
+  repository: ghcr.io/nexapay/nexapay-core/bank-worker
+  pullPolicy: IfNotPresent
+  tag: ""
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+serviceAccount:
+  create: true
+  automount: true
+  annotations: {}
+  name: ""
+
+podAnnotations: {}
+podLabels: {}
+
+podSecurityContext: {}
+securityContext: {}
+
+service:
+  type: ClusterIP
+  port: 3002
+  targetPort: 3002
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  hosts:
+    - host: worker.nexapay.example.test
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+
+resources: {}
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 10
+  targetCPUUtilizationPercentage: 70
+  targetMemoryUtilizationPercentage: 80
+
+networkPolicy:
+  enabled: true
+  allowFrom:
+    - namespaceSelector: {}
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: api-gateway
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
+
+livenessProbe:
+  httpGet:
+    path: /health
+    port: http
+  initialDelaySeconds: 15
+  periodSeconds: 10
+  timeoutSeconds: 3
+  failureThreshold: 3
+
+readinessProbe:
+  httpGet:
+    path: /health
+    port: http
+  initialDelaySeconds: 5
+  periodSeconds: 10
+  timeoutSeconds: 3
+  failureThreshold: 3
+
+env:
+  NODE_ENV: production
+  LOG_LEVEL: info
+  PORT: "3002"
+  SERVICE_NAME: bank-worker
+  MONGO_URI: mongodb://mongodb:27017/nexapay
+  MYSQL_HOST: mysql
+  MYSQL_PORT: "3306"
+  MYSQL_USER: nexapay
+  MYSQL_PASSWORD: nexapay
+  MYSQL_DATABASE: nexapay_payments_test
+  MYSQL_AUTO_CREATE_DATABASE: "true"
+  LEDGER_AUTO_MIGRATE: "true"
+  LEDGER_HTTP_URL: http://ledger-service:3001
+  LEDGER_TIMEOUT_MS: "5000"
+  KAFKA_ENABLED: "true"
+  KAFKA_BROKERS: kafka:9092
+  KAFKA_CLIENT_ID: nexapay-bank-worker
+  KAFKA_CONSUMER_GROUP: nexapay-bank-worker
+  KAFKA_PAYMENT_TOPIC: nexapay.payments.v1
+  KAFKA_DLQ_TOPIC: nexapay.payments.v1.dlq
+  SETTLEMENT_BANK_ACCOUNT: 1000000001
+  SETTLEMENT_LEDGER_ACCOUNT: platform:bank
+  WEBHOOK_TIMEOUT_MS: "5000"
+  WEBHOOK_MAX_ATTEMPTS: "5"
+  WEBHOOK_BASE_BACKOFF_MS: "1000"
+  WEBHOOK_MAX_BACKOFF_MS: "60000"
+  WEBHOOK_DISPATCH_INTERVAL_MS: "1000"
+  WEBHOOK_DISPATCH_ENABLED: "true"
+  WEBHOOK_DISPATCH_BATCH_SIZE: "50"
+  BANK_SOAP_URL: http://mock-bank-soap:4011/bank/soap
+  BANK_SOAP_PORT: "4011"
+  BANK_SOAP_TIMEOUT_MS: "5000"
+  RECONCILIATION_ENABLED: "true"
+  RECONCILIATION_INTERVAL_MS: "60000"
+
+secret:
+  enabled: true
+  existingSecret: ""
+  secretValues: {}
+    # WEBHOOK_SIGNING_SECRET: change-me-in-production
+
+nginx:
+  enabled: false

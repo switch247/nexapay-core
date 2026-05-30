@@ -1,0 +1,13 @@
+apiVersion: v2
+name: mock-bank-soap
+description: NexaPay legacy bank simulator — SOAP + chaos control API
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+keywords:
+  - nexapay
+  - mock-bank-soap
+  - bank-simulator
+maintainers:
+  - name: NexaPay Core
+    url: https://github.com/nexapay/nexapay-core

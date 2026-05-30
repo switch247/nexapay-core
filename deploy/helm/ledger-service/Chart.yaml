@@ -1,0 +1,13 @@
+apiVersion: v2
+name: ledger-service
+description: NexaPay double-entry ledger — REST + gRPC
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+keywords:
+  - nexapay
+  - ledger-service
+  - ledger
+maintainers:
+  - name: NexaPay Core
+    url: https://github.com/nexapay/nexapay-core

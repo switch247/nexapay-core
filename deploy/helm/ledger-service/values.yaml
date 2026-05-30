@@ -1,0 +1,121 @@
+# ---------------------------------------------------------------------------
+# NexaPay Core — ledger-service Helm values (M16)
+# ---------------------------------------------------------------------------
+
+replicaCount: 2
+
+image:
+  repository: ghcr.io/nexapay/nexapay-core/ledger-service
+  pullPolicy: IfNotPresent
+  tag: ""
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+serviceAccount:
+  create: true
+  automount: true
+  annotations: {}
+  name: ""
+
+podAnnotations: {}
+podLabels: {}
+
+podSecurityContext: {}
+securityContext: {}
+
+service:
+  type: ClusterIP
+  port: 3001
+  targetPort: 3001
+  grpcPort: 50051
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  hosts:
+    - host: ledger.nexapay.example.test
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+
+resources: {}
+  # limits:
+  #   cpu: 500m
+  #   memory: 256Mi
+  # requests:
+  #   cpu: 100m
+  #   memory: 128Mi
+
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 10
+  targetCPUUtilizationPercentage: 70
+  targetMemoryUtilizationPercentage: 80
+
+networkPolicy:
+  enabled: true
+  allowFrom:
+    - namespaceSelector: {}
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: api-gateway
+    - namespaceSelector: {}
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: bank-worker
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
+
+livenessProbe:
+  httpGet:
+    path: /health
+    port: http
+  initialDelaySeconds: 15
+  periodSeconds: 10
+  timeoutSeconds: 3
+  failureThreshold: 3
+
+readinessProbe:
+  httpGet:
+    path: /health
+    port: http
+  initialDelaySeconds: 5
+  periodSeconds: 10
+  timeoutSeconds: 3
+  failureThreshold: 3
+
+env:
+  NODE_ENV: production
+  LOG_LEVEL: info
+  PORT: "3001"
+  SERVICE_NAME: ledger-service
+  TRANSPORT_MODE: grpc
+  LEDGER_GRPC_URL: 0.0.0.0:50051
+  LEDGER_GRPC_PORT: "50051"
+  LEDGER_HTTP_URL: http://0.0.0.0:3001
+  LEDGER_TIMEOUT_MS: "5000"
+  MONGO_URI: mongodb://mongodb:27017/nexapay
+  REDIS_URL: redis://redis:6379/2
+  MYSQL_HOST: mysql
+  MYSQL_PORT: "3306"
+  MYSQL_USER: nexapay
+  MYSQL_DATABASE: nexapay_ledger
+  MYSQL_AUTO_CREATE_DATABASE: "true"
+  LEDGER_AUTO_MIGRATE: "true"
+  LEDGER_MAX_ENTRIES_PER_TRANSACTION: "100"
+
+secret:
+  enabled: true
+  existingSecret: ""
+  secretValues: {}
+    # MYSQL_PASSWORD: change-me-in-production
+
+nginx:
+  enabled: false

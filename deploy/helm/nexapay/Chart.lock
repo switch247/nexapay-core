@@ -1,0 +1,15 @@
+dependencies:
+  - name: api-gateway
+    repository: file://../api-gateway
+    version: 0.1.0
+  - name: ledger-service
+    repository: file://../ledger-service
+    version: 0.1.0
+  - name: bank-worker
+    repository: file://../bank-worker
+    version: 0.1.0
+  - name: mock-bank-soap
+    repository: file://../mock-bank-soap
+    version: 0.1.0
+digest: sha256:placeholder-digest
+generated: "2026-05-30T10:00:00.000Z"

@@ -1,0 +1,153 @@
+# ---------------------------------------------------------------------------
+# NexaPay Core — umbrella Helm values (M16)
+#
+# Values are passed through to each subchart by chart name:
+#   api-gateway, ledger-service, bank-worker, mock-bank-soap
+# ---------------------------------------------------------------------------
+
+api-gateway:
+  replicaCount: 2
+  image:
+    repository: ghcr.io/nexapay/nexapay-core/api-gateway
+    tag: ""
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 10
+  secret:
+    enabled: true
+    existingSecret: "nexapay-secrets"  # create out of band
+  env:
+    NODE_ENV: production
+    LOG_LEVEL: info
+    SERVICE_NAME: api-gateway
+    PORT: "3000"
+    TRANSPORT_MODE: grpc
+    LEDGER_GRPC_URL: ledger-service:50051
+    LEDGER_GRPC_PORT: "50051"
+    LEDGER_HTTP_URL: http://ledger-service:3001
+    LEDGER_TIMEOUT_MS: "5000"
+    MONGO_URI: mongodb://mongodb:27017/nexapay
+    REDIS_URL: redis://redis:6379/1
+    MYSQL_HOST: mysql
+    MYSQL_PORT: "3306"
+    MYSQL_USER: nexapay
+    MYSQL_DATABASE: nexapay_payments_test
+    MYSQL_AUTO_CREATE_DATABASE: "true"
+    LEDGER_AUTO_MIGRATE: "true"
+    KAFKA_ENABLED: "true"
+    KAFKA_BROKERS: kafka:9092
+    KAFKA_CLIENT_ID: nexapay-api-gateway
+    KAFKA_PAYMENT_TOPIC: nexapay.payments.v1
+    OUTBOX_RELAY_ENABLED: "true"
+    OUTBOX_RELAY_INTERVAL_MS: "5000"
+    OUTBOX_RELAY_BATCH_SIZE: "50"
+    PAYMENT_FEE_BPS: "290"
+    PAYMENT_FEE_FIXED_MINOR: "30"
+    CORS_ORIGINS: "https://portal.nexapay.example.test"
+    TRUST_PROXY: "true"
+    BODY_LIMIT: 128kb
+    WORKER_HTTP_URL: http://bank-worker:3002
+    WORKER_TIMEOUT_MS: "5000"
+
+ledger-service:
+  replicaCount: 2
+  image:
+    repository: ghcr.io/nexapay/nexapay-core/ledger-service
+    tag: ""
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 10
+  secret:
+    enabled: true
+    existingSecret: "nexapay-secrets"
+  env:
+    NODE_ENV: production
+    LOG_LEVEL: info
+    SERVICE_NAME: ledger-service
+    PORT: "3001"
+    TRANSPORT_MODE: grpc
+    LEDGER_GRPC_URL: 0.0.0.0:50051
+    LEDGER_GRPC_PORT: "50051"
+    LEDGER_HTTP_URL: http://0.0.0.0:3001
+    LEDGER_TIMEOUT_MS: "5000"
+    MONGO_URI: mongodb://mongodb:27017/nexapay
+    REDIS_URL: redis://redis:6379/2
+    MYSQL_HOST: mysql
+    MYSQL_PORT: "3306"
+    MYSQL_USER: nexapay
+    MYSQL_DATABASE: nexapay_ledger
+    MYSQL_AUTO_CREATE_DATABASE: "true"
+    LEDGER_AUTO_MIGRATE: "true"
+    LEDGER_MAX_ENTRIES_PER_TRANSACTION: "100"
+
+bank-worker:
+  replicaCount: 2
+  image:
+    repository: ghcr.io/nexapay/nexapay-core/bank-worker
+    tag: ""
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 10
+  secret:
+    enabled: true
+    existingSecret: "nexapay-secrets"
+  env:
+    NODE_ENV: production
+    LOG_LEVEL: info
+    SERVICE_NAME: bank-worker
+    PORT: "3002"
+    MONGO_URI: mongodb://mongodb:27017/nexapay
+    MYSQL_HOST: mysql
+    MYSQL_PORT: "3306"
+    MYSQL_USER: nexapay
+    MYSQL_DATABASE: nexapay_payments_test
+    MYSQL_AUTO_CREATE_DATABASE: "true"
+    LEDGER_AUTO_MIGRATE: "true"
+    LEDGER_HTTP_URL: http://ledger-service:3001
+    LEDGER_TIMEOUT_MS: "5000"
+    KAFKA_ENABLED: "true"
+    KAFKA_BROKERS: kafka:9092
+    KAFKA_CLIENT_ID: nexapay-bank-worker
+    KAFKA_CONSUMER_GROUP: nexapay-bank-worker
+    KAFKA_PAYMENT_TOPIC: nexapay.payments.v1
+    KAFKA_DLQ_TOPIC: nexapay.payments.v1.dlq
+    SETTLEMENT_BANK_ACCOUNT: 1000000001
+    SETTLEMENT_LEDGER_ACCOUNT: platform:bank
+    WEBHOOK_TIMEOUT_MS: "5000"
+    WEBHOOK_MAX_ATTEMPTS: "5"
+    WEBHOOK_BASE_BACKOFF_MS: "1000"
+    WEBHOOK_MAX_BACKOFF_MS: "60000"
+    WEBHOOK_DISPATCH_INTERVAL_MS: "1000"
+    WEBHOOK_DISPATCH_ENABLED: "true"
+    WEBHOOK_DISPATCH_BATCH_SIZE: "50"
+    BANK_SOAP_URL: http://mock-bank-soap:4011/bank/soap
+    BANK_SOAP_PORT: "4011"
+    BANK_SOAP_TIMEOUT_MS: "5000"
+    RECONCILIATION_ENABLED: "true"
+    RECONCILIATION_INTERVAL_MS: "60000"
+
+mock-bank-soap:
+  replicaCount: 1
+  image:
+    repository: ghcr.io/nexapay/nexapay-core/mock-bank-soap
+    tag: ""
+  autoscaling:
+    enabled: false
+    minReplicas: 1
+    maxReplicas: 1
+  env:
+    NODE_ENV: production
+    LOG_LEVEL: info
+    SERVICE_NAME: mock-bank-soap
+    PORT: "4010"
+    BANK_SOAP_PORT: "4011"
+    BANK_SOAP_URL: http://0.0.0.0:4011/bank/soap
+    BANK_SOAP_TIMEOUT_MS: "5000"
+
+# Global values shared across subcharts.
+global:
+  storageClass: standard
+  namespace: nexapay

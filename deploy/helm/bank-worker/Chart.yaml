@@ -1,0 +1,14 @@
+apiVersion: v2
+name: bank-worker
+description: NexaPay bank worker — settlement, webhooks, reconciliation
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+keywords:
+  - nexapay
+  - bank-worker
+  - settlement
+  - webhooks
+maintainers:
+  - name: NexaPay Core
+    url: https://github.com/nexapay/nexapay-core
